@@ -7,7 +7,6 @@
 #   2016-21 $233k (+0.148 R) | 2022-26 $232k (+0.146 R). Long $345k, short $119k.
 #   1 contract fixed (risk_usd: null): 0 tick net/DD 10.70, 1 tick 10.15.
 #   WATCH: neighbours drop (pivot 3 -> 4.2, touches 2 -> 6.6, zone 0.25 -> 7.9). In-sample, no walk-forward yet.
-# experimental: in-sample settings, no walk-forward yet - the page warns before switching on.
 id: nq-zone-bounce-reverse
 name: Nasdaq Zone Bounce Reverse
 family: Nasdaq 100
@@ -23,7 +22,7 @@ how_it_enters: 'Builds a trend line from at least 3 significant swing points wit
 how_it_exits: 'Whole position to one target at 8 R. Closes after 144 candles (12 h) if still open. Sized by risk: each trade
   risks at most $1,000 at its stop (whole contracts, rounded down; skipped if 1 contract would risk more). The boxes set the
   Target : Runner split.'
-experimental: true
+experimental: false
 default_qty:
 - 1
 - 0

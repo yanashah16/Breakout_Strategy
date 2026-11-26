@@ -43,7 +43,7 @@ One YAML file = one strategy. Pattern Desk loads every `*.yaml` under this folde
 | `gold-double-measured` | Gold Double Top/Bottom | double_GC_mm |
 | `crude-double-measured` | Crude Double Top/Bottom | double_CL_mm |
 
-| **Lines** (`engine: lines`, experimental) | | |
+| **Lines** (`engine: lines`) | | |
 | `es-multi-touch-break` | S&P Multi-Touch Break | bt/multitouch/Multi_Touch_Break_ES_5m |
 | `nq-multi-touch-break` | Nasdaq Multi-Touch Break | bt/multitouch/Multi_Touch_Break_NQ_5m |
 | `nq-zone-bounce-reverse` | Nasdaq Zone Bounce Reverse | bt/multitouch/Zone_Line_Bounce_Reverse_NQ_5m |

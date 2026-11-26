@@ -103,7 +103,8 @@ class RollBook:
     def _volume(self, sym: str, expiry: str) -> Optional[Dict[str, int]]:
         """{session date: volume} of one contract month (completed sessions only)."""
         spec = mkts.get(sym)
-        res = self.hub.month_history(spec.broker_symbol, spec.exchange, "1 day", "5 D", expiry)
+        res = self.hub.month_history(spec.broker_symbol, spec.exchange, "1 day", "5 D", expiry,
+                                     trading_class=spec.trading_class)
         if res is None or res.get("expiry") != expiry:
             return None                                   # no answer, or a hub without per-month history
         done = trade_date(self.now_et())

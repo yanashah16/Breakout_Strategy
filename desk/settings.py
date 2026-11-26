@@ -31,6 +31,12 @@ class Settings:
     auto_roll: bool = True
     entry_max_age_minutes: float = 3.0
     entry_max_chase_r: float = 0.5
+    # live only: every open leg's stop also rests at IBKR as a real stop order (see desk/brokerstops.py)
+    broker_stops: bool = True
+    broker_stop_wait_seconds: float = 20.0     # desk saw its stop hit: wait this long for the IBKR stop's fill
+    broker_stop_modify_seconds: float = 60.0   # a stop order is moved at most once per this (trailing)
+    broker_stop_retry_seconds: float = 60.0    # a stop order that could not be placed is tried again after this
+    broker_stop_poll_seconds: float = 5.0      # how often working stop orders are checked for a fill
 
 
 def load(path: Path = CONFIG) -> Settings:
@@ -54,4 +60,9 @@ def load(path: Path = CONFIG) -> Settings:
         auto_roll=bool(e.get("auto_roll", True)),
         entry_max_age_minutes=float(e.get("entry_max_age_minutes", 3)),
         entry_max_chase_r=float(e.get("entry_max_chase_r", 0.5)),
+        broker_stops=bool(e.get("broker_stops", True)),
+        broker_stop_wait_seconds=float(e.get("broker_stop_wait_seconds", 20)),
+        broker_stop_modify_seconds=float(e.get("broker_stop_modify_seconds", 60)),
+        broker_stop_retry_seconds=float(e.get("broker_stop_retry_seconds", 60)),
+        broker_stop_poll_seconds=float(e.get("broker_stop_poll_seconds", 5)),
     )

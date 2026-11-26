@@ -47,9 +47,10 @@ def frame(rows: list) -> pd.DataFrame:
 class BarBook:
     RETRY_SECS = 15                         # re-ask for a missing just-ended minute until this second
 
-    def __init__(self, symbol: str, exchange: str, days: int, settle: float):
+    def __init__(self, symbol: str, exchange: str, days: int, settle: float, trading_class: Optional[str] = None):
         self.symbol = symbol
         self.exchange = exchange
+        self.trading_class = trading_class   # SI: "SI" (not the 1,000 oz SIL) - IBKR needs it for history
         self.days = days
         self.settle = settle
         self.df = frame([])                 # completed minutes, oldest first
@@ -73,7 +74,7 @@ class BarBook:
     def _history(self, hub, bar_size: str, duration: str, tries: int = 3) -> pd.DataFrame:
         """One history layer; IBKR cancels requests when it is busy (code 162), so try again."""
         for k in range(tries):
-            rows = hub.history(self.symbol, self.exchange, bar_size, duration)
+            rows = hub.history(self.symbol, self.exchange, bar_size, duration, trading_class=self.trading_class)
             if rows:
                 return frame(rows)
             if k < tries - 1:

@@ -73,7 +73,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDialo
 
 /* ------------------------------------------------------------------ shell */
 function shell() {
-  const nav = [["/", "Strategies", "strategies"], ["/live", "Live", "live"], ["/stocks", "Stocks", "stocks"], ["/history", "History", "history"]];
+  const nav = [["/", "Strategies", "strategies"], ["/zones", "Zones & Boxes", "zones"], ["/live", "Live", "live"], ["/stocks", "Stocks", "stocks"], ["/history", "History", "history"]];
   document.body.insertAdjacentHTML("afterbegin", `
     <header class="topbar"><div class="topbar-in">
       <div class="brand"><div class="brand-mark">${ICON.mark}</div><span>Pattern Desk</span></div>
@@ -198,8 +198,16 @@ function monthOptions(months, current) {
 }
 
 /* ================================================================== STRATEGIES PAGE */
-const FAMILY_ORDER = ["S&P 500", "Nasdaq 100", "Gold", "Crude Oil"];
+const FAMILY_ORDER = ["S&P 500", "Nasdaq 100", "Dow", "Russell 2000", "Nikkei 225", "Gold", "Silver", "Crude Oil"];
+const MICROS = ["MES", "MNQ", "MYM", "M2K", "MGC", "SIL", "MCL"];
 const strat = { filter: "All", onlyOn: false, q: "", keys: "", catalog: null };
+
+/* The Zones & Boxes page (/zones) shows the Flat Zone and Box Breakout engines; the Strategies page shows the rest. */
+const ZONE_ENGINES = ["flatzone", "box"];
+function inScope(engine) { return PAGE === "zones" ? ZONE_ENGINES.includes(engine) : !ZONE_ENGINES.includes(engine); }
+function famRank(f) { const i = FAMILY_ORDER.indexOf(f); return i < 0 ? 99 : i; }
+function scopedCatalog() { return (strat.catalog || []).filter(c => inScope(c.engine)); }
+function scopeFamilies() { return [...new Set(scopedCatalog().map(c => c.family))].sort((a, b) => famRank(a) - famRank(b) || a.localeCompare(b)); }
 
 function qtyLabels(legs, n) {
   if (n === 3) return legs.map(l => ["Target 1", "Leg 2", "Runner"][l]);   // box cards: 3 legs
@@ -225,7 +233,7 @@ function rowHtml(r) {
 
 function visibleRows(s) {
   const q = strat.q.trim().toLowerCase();
-  return s.strategies.filter(r =>
+  return s.strategies.filter(r => inScope(r.engine) &&
     (strat.filter === "All" || r.family === strat.filter) &&
     (!strat.onlyOn || r.enabled || r.has_trade) &&
     (!q || (r.name + " " + r.market + " " + r.pattern).toLowerCase().includes(q)));
@@ -236,7 +244,7 @@ function renderStrategies(s) {
   const keys = strat.filter + "|" + strat.onlyOn + "|" + strat.q + "|" + rows.map(r => r.id).join(",");
   if (keys !== strat.keys) {
     strat.keys = keys;
-    const fams = [...new Set(rows.map(r => r.family))].sort((a, b) => FAMILY_ORDER.indexOf(a) - FAMILY_ORDER.indexOf(b));
+    const fams = [...new Set(rows.map(r => r.family))].sort((a, b) => famRank(a) - famRank(b) || a.localeCompare(b));
     $("#groups").innerHTML = rows.length ? fams.map(f => {
       const fr = rows.filter(r => r.family === f).sort((a, b) => (a.experimental - b.experimental) || a.name.localeCompare(b.name) || a.market.localeCompare(b.market));
       return `<section class="group"><div class="group-head"><h2>${esc(f)}</h2><span data-fam="${esc(f)}"></span></div>
@@ -252,7 +260,40 @@ function renderStrategies(s) {
   }
   $("#banner").innerHTML = connectionBanner(s) + (s.problems && s.problems.length ?
     `<div class="banner warn"><div><div class="b-title">Some strategy files could not be loaded</div><div class="b-text">${s.problems.map(esc).join("<br>")}</div></div></div>` : "");
-  $("#sum-on").textContent = `${s.summary.on} of ${s.summary.total} switched on`;
+  const mine = s.strategies.filter(r => inScope(r.engine));
+  $("#sum-on").textContent = `${mine.filter(r => r.enabled).length} of ${mine.length} switched on`;
+  if (PAGE === "zones") renderNotAdded(s);
+}
+
+/* Zones page: the strategies of this page that are not in the list yet, each with an Add button. */
+function renderNotAdded(s) {
+  const box = $("#not-added");
+  if (!box || !strat.catalog) return;
+  const used = new Set(s.strategies.map(r => r.strategy));
+  const todo = scopedCatalog().filter(c => !used.has(c.id)).sort((a, b) => famRank(a.family) - famRank(b.family) || a.name.localeCompare(b.name));
+  const key = todo.map(c => c.id).join(",");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = todo.length ? `<section class="group"><div class="group-head"><h2>Not added yet</h2><span>${todo.length}</span>
+      <span class="grow"></span><button class="btn small" id="add-all">Add all (switched off, micro)</button></div>
+      <div class="list">${todo.map(c => `<div class="row off"><div class="c-name" style="min-width:0">
+        <div class="s-name"><span class="nm">${esc(c.name)}</span></div><div class="s-sub">${esc(c.family)} · ${esc(c.markets.join(" / "))} · ${esc(c.summary)}</div></div>
+        <div class="c-menu"><button class="btn small" data-add="${esc(c.id)}">${ICON.plus}Add</button></div></div>`).join("")}</div></section>` : "";
+  $$("[data-add]", box).forEach(b => b.addEventListener("click", () => addDialog(b.dataset.add)));
+  const all = $("#add-all", box);
+  if (all) all.addEventListener("click", async () => {
+    const ok = await confirmDialog({ title: `Add ${todo.length} strategies?`, ok: "Add all",
+      text: "Each one is added <b>switched off</b> on its micro contract with its default quantity, to the account shown at the top right. Switch them on one by one when ready." });
+    if (!ok) return;
+    let n = 0;
+    for (const c of todo) {
+      const market = c.markets.find(m => MICROS.includes(m)) || c.markets[0];
+      try { await api("/api/deployments", { method: "POST", body: { strategy: c.id, market, qty: c.default_qty, account: null, expiry: "auto" } }); n++; }
+      catch (e) { toast(`${c.name}: ${e.message}`, true); }
+    }
+    toast(`${n} strategies added (switched off).`);
+    strat.keys = ""; poll();
+  });
 }
 
 function updateRow(r) {
@@ -428,10 +469,11 @@ function aboutDialog(r) {
 
 async function addDialog(preselect) {
   if (!strat.catalog) strat.catalog = (await api("/api/catalog")).strategies;
-  const cats = strat.catalog;
+  const cats = scopedCatalog();
+  if (!cats.length) return toast("No strategies for this page.", true);
   let sel = cats.find(c => c.id === preselect) || cats[0];
   let market = sel.markets[0];
-  const fams = FAMILY_ORDER.filter(f => cats.some(c => c.family === f));
+  const fams = scopeFamilies();
   const opts = fams.map(f => `<optgroup label="${esc(f)}">${cats.filter(c => c.family === f).map(c =>
       `<option value="${esc(c.id)}">${esc(c.name)}${c.experimental ? " (experimental)" : ""}</option>`).join("")}</optgroup>`).join("");
   const d = openDialog(`${dialogHead("Add a strategy")}<div class="d-body">
@@ -448,7 +490,7 @@ async function addDialog(preselect) {
     sel = cats.find(c => c.id === sSel.value);
     if (!sel.markets.includes(market)) market = sel.markets[0];
     $("#a-sum", d).textContent = sel.summary;
-    $("#a-m", d).innerHTML = sel.markets.map(m => `<button type="button" data-m="${m}" class="${m === market ? "on" : ""}">${m}<small>${["MES", "MNQ", "MGC", "MCL"].includes(m) ? "micro" : "full-size"}</small></button>`).join("");
+    $("#a-m", d).innerHTML = sel.markets.map(m => `<button type="button" data-m="${m}" class="${m === market ? "on" : ""}">${m}<small>${MICROS.includes(m) ? "micro" : "full-size"}</small></button>`).join("");
     $$("#a-m button", d).forEach(b => b.addEventListener("click", () => { market = b.dataset.m; draw(); }));
     const labels = qtyLabels(sel.legs, sel.default_qty.length);
     $("#a-q", d).innerHTML = sel.legs.map((leg, i) => `<label>${labels[i]} <input type="number" min="0" max="100" data-leg="${leg}" value="${sel.default_qty[leg]}"></label>`).join("");
@@ -474,7 +516,7 @@ async function addDialog(preselect) {
 }
 
 function renderChips() {
-  const fams = ["All", ...FAMILY_ORDER];
+  const fams = ["All", ...(strat.catalog ? scopeFamilies() : FAMILY_ORDER)];
   $("#chips").innerHTML = fams.map(f => `<button class="chip ${strat.filter === f ? "on" : ""}" data-f="${esc(f)}">${esc(f)}</button>`).join("") +
     `<button class="chip ${strat.onlyOn ? "on" : ""}" id="only-on">Switched on</button>`;
   $$("#chips [data-f]").forEach(b => b.addEventListener("click", () => { strat.filter = b.dataset.f; renderChips(); STATE && renderStrategies(STATE); }));
@@ -529,7 +571,7 @@ function initStrategies() {
   $("#roll-btn").addEventListener("click", rollDialog);
   $("#search").addEventListener("input", e => { strat.q = e.target.value; STATE && renderStrategies(STATE); });
   $("#add").addEventListener("click", () => addDialog());
-  api("/api/catalog").then(c => (strat.catalog = c.strategies)).catch(() => {});
+  api("/api/catalog").then(c => { strat.catalog = c.strategies; renderChips(); strat.keys = ""; STATE && renderStrategies(STATE); }).catch(() => {});
 }
 
 /* ================================================================== LIVE PAGE */
@@ -661,6 +703,7 @@ async function loadHistory() {
 /* ================================================================== boot */
 const PAGES = {
   strategies: { init: initStrategies, update: renderStrategies },
+  zones: { init: initStrategies, update: renderStrategies },
   live: { init: initLive, update: renderLive },
   history: { init: initHistory, update: () => {} },
   stocks: { init: () => initStocks(), update: () => renderStocks() },

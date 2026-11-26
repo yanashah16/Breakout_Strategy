@@ -8,7 +8,6 @@
 #   Without the ADX filter (v2): 1 tick PF 1.29, net/DD 12.03, 1,095 trades, 2017 -$1.6k.
 #   Walk-forward check (choose on one half, test on the other): other tuned changes did NOT hold up; the ADX minimum raised PF
 #   in both halves for every 30m / 60m min from 14 to 22. Still in-sample overall.
-# experimental: in-sample settings, no walk-forward yet - the page warns before switching on.
 id: es-zone-retest-reverse
 name: S&P Zone Retest Reverse
 family: S&P 500
@@ -24,7 +23,7 @@ how_it_enters: Builds a trend line from at least 4 significant swing closes with
 how_it_exits: 'Banks the Target contracts at 1 R; then the Runner''s stop moves to entry + 0.25 R and it rides on. Closes
   after 144 candles (12 h) if still open. Sized by risk: each trade risks at most $1,000 at its stop (whole contracts, rounded
   down; skipped if 1 contract would risk more). The boxes set the Target : Runner split.'
-experimental: true
+experimental: false
 default_qty:
 - 1
 - 2

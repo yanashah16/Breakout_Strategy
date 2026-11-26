@@ -50,7 +50,7 @@ class FakeHub:
         d = self._upto().tail(1400)
         return {"bars": self.rows(d), "current_price": float(d.close.iloc[-1])}
 
-    def history(self, symbol, exchange, bar_size, duration):
+    def history(self, symbol, exchange, bar_size, duration, **kw):
         days = int(duration.split()[0])
         d = self._upto()
         d = d[d.t >= d.t.iloc[-1] - pd.Timedelta(days=days)]

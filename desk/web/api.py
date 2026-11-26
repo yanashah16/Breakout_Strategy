@@ -58,6 +58,13 @@ class RiskReq(BaseModel):
 def build(engine, stocks=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None)
 
+    @app.middleware("http")
+    async def no_cache(request, call_next):        # the browser always loads the current page code
+        resp = await call_next(request)
+        if not request.url.path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
     def run(fn, *a):
         try:
             return fn(*a)
@@ -222,6 +229,10 @@ def build(engine, stocks=None) -> FastAPI:
     @app.get("/")
     def page_strategies():
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/zones")
+    def page_zones():
+        return FileResponse(STATIC / "zones.html")
 
     @app.get("/live")
     def page_live():

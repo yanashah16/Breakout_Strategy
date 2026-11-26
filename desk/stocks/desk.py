@@ -73,7 +73,10 @@ class StockDesk:
             return float(v) if v else None
         out = {"copies": {k: {"enabled": bool((copies.get(k) or {}).get("enabled", False)) and cap(k) is not None,
                               "capital_usd": cap(k)} for k in COPIES},
-               "stocks": list(dict.fromkeys([x for x in (c.get("stocks") or ALL_STOCKS)] + [x for x in ALL_STOCKS if x not in (c.get("stocks") or [])])),
+               # the saved list as it is (a stock taken out stays out); only a missing list gets the defaults.
+               # Unknown names (not in any copy) are dropped.
+               "stocks": list(dict.fromkeys(x for x in (c["stocks"] if isinstance(c.get("stocks"), list) else ALL_STOCKS)
+                                            if x in ALL_STOCKS)),
                "max_exposure_usd": float(c.get("max_exposure_usd") or 0)}
         write_json(CONFIG, out)
         return out

@@ -7,7 +7,6 @@
 #   2016-21 $104k (+0.23 R) | 2022-26 $118k (+0.17 R). Long $156k, short $66k.
 #   1 contract fixed (risk_usd: null): 0 tick net/DD 14.35, 1 tick 13.92.
 #   WATCH: needs risk_min_pts 10 (without it 10.04). Sharp peak: pivot 6 -> 8.4, touches 3 -> 0.8, stop 2.5 ATR -> 10.2. In-sample, no walk-forward yet.
-# experimental: in-sample settings, no walk-forward yet - the page warns before switching on.
 id: nq-multi-touch-break
 name: Nasdaq Multi-Touch Break
 family: Nasdaq 100
@@ -23,7 +22,7 @@ how_it_enters: 'Draws the best trend line through several swing highs or lows (a
 how_it_exits: 'Whole position to one target at 1.25 R. Closes after 144 candles (12 h) if still open. Sized by risk: each
   trade risks at most $1,000 at its stop (whole contracts, rounded down; skipped if 1 contract would risk more). The boxes
   set the Target : Runner split.'
-experimental: true
+experimental: false
 default_qty:
 - 1
 - 0

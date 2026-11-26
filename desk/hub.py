@@ -25,6 +25,7 @@ class Hub:
             self.s.headers["X-API-Key"] = api_key
         self.last_ok = 0.0          # monotonic time of the last good answer
         self.last_error = ""
+        self.features: Optional[set] = None   # /health "features"; None = not asked yet
 
     # ------------------------------------------------------------------ plumbing
     def _call(self, method: str, path: str, timeout: float = 10, quiet404: bool = False, **kw):
@@ -39,13 +40,33 @@ class Hub:
             return {"_status": 404}
         if r.status_code != 200:
             self.last_error = f"{path}: {r.status_code} {r.text[:160]}"
-            log.warning(f"{method} {path}: {r.status_code} {r.text[:300]}")
+            self._warn(method, path, r.status_code, r.text[:300])
             return {"_status": r.status_code, "_text": r.text[:500]}
         self.last_ok = time.monotonic()
         try:
             return r.json()
         except ValueError:
             return {}
+
+    WARN_EVERY = 60.0               # seconds: the same hub failure is logged once per this, with a count
+
+    def _warn(self, method: str, path: str, status: int, text: str):
+        """One log line per kind of failure per minute (a hub outage used to write ~30 lines a second:
+        every symbol, every poll). Kind = method + path without the symbol + status + message."""
+        parts = path.split("/")
+        kind_path = "/".join(parts[:2] + (["*"] if len(parts) > 2 and parts[1] == "bars" and parts[2] not in ("subscribe", "") else parts[2:]))
+        key = (method, kind_path, status, text)
+        now = time.monotonic()
+        seen = getattr(self, "_warned", None)
+        if seen is None:
+            seen = self._warned = {}
+        last, n = seen.get(key, (0.0, 0))
+        if now - last >= self.WARN_EVERY:
+            more = f"  (+{n} more like this in the last {self.WARN_EVERY:.0f}s)" if n else ""
+            log.warning(f"{method} {path}: {status} {text}{more}")
+            seen[key] = (now, 0)
+        else:
+            seen[key] = (last, n + 1)
 
     @staticmethod
     def ok(res) -> bool:
@@ -54,7 +75,17 @@ class Hub:
     # ------------------------------------------------------------------ health
     def health(self) -> Optional[dict]:
         res = self._call("GET", "/health", timeout=5)
-        return res if self.ok(res) else None
+        if not self.ok(res):
+            return None
+        self.features = set(res.get("features") or [])
+        return res
+
+    def has_stop_orders(self) -> bool:
+        """Does this hub rest STP orders? An older hub ignores order_type and would CHASE a limit order
+        instead (= close the position at once), so a stop is never sent before the hub says it can."""
+        if self.features is None:
+            self.health()
+        return "stop_orders" in (self.features or ())
 
     def register(self) -> bool:
         res = self._call("POST", "/algo/register",
@@ -74,19 +105,23 @@ class Hub:
         return res if self.ok(res) else None
 
     def history(self, symbol: str, exchange: str, bar_size: str, duration: str, sec_type: str = "FUT",
-                use_rth: bool = False) -> Optional[list]:
-        res = self._call("POST", "/history", timeout=150, json={
-            "symbol": symbol, "exchange": exchange, "sec_type": sec_type, "currency": "USD",
-            "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": use_rth})
+                use_rth: bool = False, trading_class: Optional[str] = None) -> Optional[list]:
+        body = {"symbol": symbol, "exchange": exchange, "sec_type": sec_type, "currency": "USD",
+                "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": use_rth}
+        if trading_class:
+            body["trading_class"] = trading_class       # SI vs SIL: IBKR needs it (an older hub ignores it)
+        res = self._call("POST", "/history", timeout=150, json=body)
         return res.get("bars") if self.ok(res) else None
 
     def month_history(self, symbol: str, exchange: str, bar_size: str, duration: str,
-                      expiry: str) -> Optional[dict]:
+                      expiry: str, trading_class: Optional[str] = None) -> Optional[dict]:
         """History of ONE contract month (hub /history with expiry). The answer echoes `expiry`; an older
         hub ignores the field and answers with the continuous contract - the caller must check the echo."""
-        res = self._call("POST", "/history", timeout=90, json={
-            "symbol": symbol, "exchange": exchange, "sec_type": "FUT", "currency": "USD", "expiry": expiry,
-            "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": False})
+        body = {"symbol": symbol, "exchange": exchange, "sec_type": "FUT", "currency": "USD", "expiry": expiry,
+                "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": False}
+        if trading_class:
+            body["trading_class"] = trading_class
+        res = self._call("POST", "/history", timeout=90, json=body)
         return res if self.ok(res) else None
 
     # ------------------------------------------------------------------ prices
@@ -150,6 +185,27 @@ class Hub:
         """Several orders in one call; the hub places them all at once (a contract roll's two legs)."""
         return self._call("POST", "/orders", timeout=15,
                           json={"batch_key": batch_key, "algo_id": self.algo_id, "orders": orders})
+
+    def stop_order(self, key: str, contract: dict, action: str, qty: int, stop_price: float,
+                   account: Optional[str] = None) -> Optional[dict]:
+        """A resting IBKR stop (STP, GTC) that closes `qty` when the traded contract reaches stop_price."""
+        if not self.has_stop_orders():
+            return {"_status": 501, "_text": "this Trading Hub cannot hold stop orders - update the hub"}
+        o = self.order(key, contract, action, qty, True, account)
+        for k in ("chase_bid_secs", "chase_mid_secs"):
+            o.pop(k, None)                                 # a stop is never chased
+        o.update(order_type="STP", stop_price=float(stop_price))
+        return self.submit_batch(key, [o])
+
+    def modify_stop(self, key: str, stop_price: Optional[float] = None,
+                    qty: Optional[int] = None) -> Optional[dict]:
+        """Move a working stop (new stop price and/or new total quantity). 409 = not now, ask again."""
+        body = {"algo_id": self.algo_id}
+        if stop_price is not None:
+            body["stop_price"] = float(stop_price)
+        if qty is not None:
+            body["quantity"] = int(qty)
+        return self._call("POST", f"/orders/{key}/modify", timeout=10, json=body)
 
     def order_status(self, key: str) -> Optional[dict]:
         res = self._call("GET", f"/orders/{key}", timeout=10, quiet404=True)

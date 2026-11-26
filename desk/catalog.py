@@ -42,7 +42,7 @@ def load() -> Tuple[Dict[str, dict], List[str]]:
 
 def public(card: dict) -> dict:
     """What the UI shows about a strategy (no parameters)."""
-    keys = ("id", "name", "family", "signal", "markets", "pattern", "summary", "how_it_enters",
+    keys = ("id", "name", "family", "engine", "signal", "markets", "pattern", "summary", "how_it_enters",
             "how_it_exits", "experimental", "default_qty", "source")
     out = {k: card.get(k) for k in keys}
     q = card.get("default_qty") or [0, 1]

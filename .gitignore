@@ -9,3 +9,7 @@ data/
 *.log.*
 .update_backups/
 tests/_replay_out/
+
+# backtest output / editor
+backtest/results/
+.idea/

@@ -92,7 +92,7 @@ def strategy_row(d: Deployment, data_ready: bool, engine=None) -> dict:
         "account": d.account, "trade_account": d.trade_account if (d.held or d.trade) else None,
         "expiry": choice, "contract": mkts.label(d.market.symbol, exp) if exp else None,
         "pos_contract": mkts.label(d.market.symbol, d.pos_expiry) if d.pos_expiry else None,
-        "id": d.id, "strategy": c["id"], "name": d.name, "family": c["family"], "market": d.market.symbol,
+        "id": d.id, "strategy": c["id"], "name": d.name, "family": c["family"], "engine": c.get("engine"), "market": d.market.symbol,
         "market_name": d.market.name, "micro": d.market.is_micro, "qty": d.qty,
         "legs": [k for k, v in enumerate(q) if v] or [1], "enabled": d.enabled,
         "stop_after_trade": bool(d.cfg.get("stop_after_trade")), "experimental": bool(c.get("experimental")),

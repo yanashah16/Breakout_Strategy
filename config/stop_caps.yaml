@@ -1,0 +1,71 @@
+# Stop-loss cap per strategy (Pattern Desk). Restart the desk after a change.
+#
+# strategy id: {pct: X, mode: skip | tighten[, skip_above: Y]}
+#   pct         the widest stop allowed = X % of the entry price (0.5 % of NQ 25,000 = 125 points)
+#   skip        a trade whose stop is wider is not taken
+#   tighten     the stop is moved to X %; targets and trailing keep their point distances
+#   skip_above  (optional) a stop wider than Y % is never traded, whatever the mode
+# A plain number instead = max stop in POINTS of the signal market, with the `mode` below.
+# Not listed = no cap: Nikkei Box only (a cap <= 1 % halves its net / drawdown - being re-optimised).
+#
+# Chosen with backtest/run.py + compare.py (research engines + cap):
+#   '10y'  2016-10 -> 2026-10, cap <= 1 %, best net/DD, also better in both halves (2016-21, 2021-26), or
+#          no-cap result within 5 % (profit >= 95 %, drawdown <= +10 %, smallest cap that does it)
+#   '3y'   2023-10 -> 2026-10 best, confirmed on 2016-10 -> 2023-10
+mode: off
+caps:
+  # ---- CL
+  crude-big-thrust-runner: {pct: 2, mode: skip}                         # Crude Big-Thrust Runner - 3y 2023-26 best, confirmed 2016-23
+  crude-double-measured: {pct: 1, mode: tighten}                      # Crude Double Top/Bottom - 10y: net $51,941 -> $53,480, net/DD 13.23 -> 14.1 (change < 5 %)
+  crude-early-trend-flag: {pct: 0.7, mode: tighten, skip_above: 2}     # Crude Early-Trend Flag - 10y: net $86,297 -> $82,352, net/DD 13.73 -> 13.1 (change < 5 %)
+  # ---- ES
+  sp-big-move-flag: {pct: 0.7, mode: skip}                       # S&P Big-Move Flag - 10y: net $48,626 -> $48,942, net/DD 20.94 -> 21.07 (change < 5 %)
+  sp-double-measured: {pct: 0.8, mode: tighten}                    # S&P Double Top/Bottom - 10y: net $68,626 -> $69,541, net/DD 8.32 -> 7.96 (change < 5 %)
+  sp-long-flag-runner: {pct: 0.6, mode: tighten, skip_above: 2}     # S&P Long Flag Runner - 10y: net $85,950 -> $88,222, net/DD 22.27 -> 24.07 (improves)
+  sp-quick-bank-flag: {pct: 0.4, mode: tighten}                    # S&P Quick-Bank Flag - 3y 2023-26 best, confirmed 2016-23
+  sp-spike-flag: {pct: 0.9, mode: tighten}                    # S&P Spike Flag - 10y: net $54,479 -> $54,940, net/DD 26.93 -> 27.16 (change < 5 %)
+  sp-strong-trend-flag: {pct: 0.4, mode: skip}                       # S&P Strong-Trend Flag - 3y 2023-26 best, confirmed 2016-23
+  sp-thrust-flag: {pct: 0.9, mode: tighten}                    # S&P Thrust Flag - 10y: net $36,609 -> $37,142, net/DD 20.68 -> 20.98 (improves)
+  # ---- GC
+  gold-active-flag: {pct: 0.9, mode: skip}                       # Gold Active Flag - 10y: net $103,768 -> $98,597, net/DD 19.89 -> 18.9 (change < 5 %)
+  gold-big-pole-runner: {pct: 0.8, mode: skip}                       # Gold Big-Pole Runner - 3y 2023-26 best, confirmed 2016-23
+  gold-deep-pause-flag: {pct: 0.8, mode: skip}                       # Gold Deep-Pause Flag - 3y 2023-26 best, confirmed 2016-23
+  gold-double-measured: {pct: 1, mode: skip}                         # Gold Double Top/Bottom - 3y 2023-26 best, confirmed 2016-23
+  gold-high-win-flag: {pct: 0.4, mode: tighten}                    # Gold High-Win Flag - 3y 2023-26 best, confirmed 2016-23
+  gold-mature-flag: {pct: 0.6, mode: tighten}                    # Gold Mature Flag - 3y 2023-26 best, confirmed 2016-23
+  gold-strong-trend-flag: {pct: 0.5, mode: tighten}                    # Gold Strong-Trend Flag - 10y: net $82,582 -> $83,524, net/DD 20.34 -> 22.79 (improves)
+  gold-tight-flag: {pct: 0.6, mode: tighten}                    # Gold Tight Flag - 10y: net $61,012 -> $61,012, net/DD 37.76 -> 37.76 (change < 5 %)
+  gold-trend-flag: {pct: 0.4, mode: tighten}                    # Gold Trend-Aligned Flag - 3y 2023-26 best, confirmed 2016-23
+  # ---- NQ
+  nq-active-flag: {pct: 0.4, mode: tighten}                    # Nasdaq Active Flag - 3y 2023-26 best, confirmed 2016-23
+  nq-bank-first-flag: {pct: 0.4, mode: tighten}                    # Nasdaq Bank-First Flag - 3y 2023-26 best, confirmed 2016-23
+  nq-big-move-flag: {pct: 0.5, mode: skip}                       # Nasdaq Big-Move Flag - 3y 2023-26 best, confirmed 2016-23
+  nq-classic-flag: {pct: 0.5, mode: tighten}                    # Nasdaq Classic Flag - 10y: net $51,498 -> $52,987, net/DD 28.96 -> 37.43 (improves)
+  nq-finder-flag: {pct: 1, mode: skip}                         # Nasdaq Finder Flag - 10y: net $81,511 -> $85,115, net/DD 19.21 -> 24.7 (improves)
+  nq-flatzone-15m: {pct: 0.5, mode: tighten}                    # Nasdaq Flat Zone 15m - 10y: net $162,704 -> $160,628, net/DD 34.55 -> 34.11 (change < 5 %)
+  nq-flatzone-15m-select: {pct: 0.9, mode: tighten}                    # Nasdaq Flat Zone 15m Select - 10y: net $43,596 -> $43,880, net/DD 32.63 -> 32.84 (change < 5 %)
+  nq-flatzone-3m: {pct: 0.8, mode: tighten}                    # Nasdaq Flat Zone 3m - 10y: net $117,932 -> $117,982, net/DD 28.56 -> 28.57 (change < 5 %)
+  nq-flatzone-3m-select: {pct: 0.5, mode: tighten}                    # Nasdaq Flat Zone 3m Select - 10y: net $37,473 -> $37,369, net/DD 27.13 -> 32.34 (improves)
+  nq-multi-touch-break: {pct: 0.8, mode: tighten}                    # Nasdaq Multi-Touch Break - 3y 2023-26 best, confirmed 2016-23
+  nq-selective-flag: {pct: 0.6, mode: tighten}                    # Nasdaq Selective Flag - 10y: net $66,211 -> $69,668, net/DD 24 -> 26.46 (improves)
+  nq-steady-flag: {pct: 0.9, mode: tighten}                    # Nasdaq Steady Flag - 10y: net $72,348 -> $72,573, net/DD 25.84 -> 25.92 (improves)
+  nq-swift-flag: {pct: 0.9, mode: skip}                       # Nasdaq Swift Flag - 10y: net $81,916 -> $84,664, net/DD 29.26 -> 33.4 (improves)
+  nq-thrust-runner: {pct: 0.4, mode: tighten}                    # Nasdaq Thrust Runner - 3y 2023-26 best, confirmed 2016-23
+  nq-young-trend-flag: {pct: 0.8, mode: skip}                       # Nasdaq Young-Trend Flag - 10y: net $71,730 -> $75,837, net/DD 23.53 -> 25.38 (improves)
+  nq-zone-bounce-reverse: {pct: 0.7, mode: tighten, skip_above: 2}     # Nasdaq Zone Bounce Reverse - 10y: net $475,173 -> $488,521, net/DD 15.63 -> 15.49 (change < 5 %)
+  # ---- YM
+  dow-box-breakout: {pct: 0.8, mode: tighten}                    # Dow Box Breakout - 3y 2023-26 best, confirmed 2016-23
+  dow-flatzone-15m-active: {pct: 0.9, mode: tighten}                    # Dow Flat Zone 15m Active - 10y: net $72,279 -> $68,913, net/DD 13.55 -> 12.92 (change < 5 %)
+  # ---- added 2026-11-25: cap costs > 5 % here (10y, best net/DD with a cap <= 1 %) - chosen to never risk a stop > 1 %
+  nq-double-measured: {pct: 0.8, mode: tighten}                    # Nasdaq Double Top/Bottom - 10y: net $196,736 -> $168,293, DD $7,101 -> $6,736, net/DD 27.7 -> 24.98
+  silver-box-breakout: {pct: 0.6, mode: tighten, skip_above: 2}     # Silver Box Breakout - 10y: net $1,205,225 -> $399,357, DD $54,390 -> $36,530, net/DD 22.16 -> 10.93
+  sp-flatzone-15m-long: {pct: 0.9, mode: skip}                       # S&P Flat Zone 15m Long - 10y: net $131,474 -> $59,398, DD $6,461 -> $5,875, net/DD 20.35 -> 10.11
+  nq-flatzone-10m: {pct: 0.8, mode: tighten}                    # Nasdaq Flat Zone 10m - 10y: net $124,328 -> $79,797, DD $5,310 -> $5,249, net/DD 23.42 -> 15.2
+  nq-flatzone-10m-select: {pct: 1, mode: tighten}                      # Nasdaq Flat Zone 10m Select - 10y: net $97,886 -> $71,998, DD $3,769 -> $3,720, net/DD 25.97 -> 19.35
+  sp-flatzone-15m-long-active: {pct: 0.8, mode: tighten}                    # S&P Flat Zone 15m Long Active - 10y: net $54,879 -> $48,800, DD $4,125 -> $4,539, net/DD 13.3 -> 10.75
+  dow-flatzone-15m: {pct: 1, mode: tighten}                      # Dow Flat Zone 15m - 10y: net $82,254 -> $77,841, DD $4,133 -> $4,133, net/DD 19.9 -> 18.83
+  dow-flatzone-15m-long: {pct: 1, mode: skip}                         # Dow Flat Zone 15m Long - 10y: net $70,558 -> $65,457, DD $5,116 -> $3,622, net/DD 13.79 -> 18.07
+  russell-box-breakout: {pct: 1, mode: skip}                         # Russell Box Breakout - 10y: net $81,916 -> $77,409, DD $4,575 -> $4,575, net/DD 17.91 -> 16.92
+  es-multi-touch-break: {pct: 0.7, mode: tighten, skip_above: 2}     # S&P Multi-Touch Break - 10y: net $140,170 -> $120,043, DD $15,017 -> $29,619, net/DD 9.33 -> 4.05
+  es-zone-retest-reverse: {pct: 1, mode: tighten, skip_above: 2}       # S&P Zone Retest Reverse - 10y: net $137,832 -> $134,034, DD $6,574 -> $7,227, net/DD 20.97 -> 18.55
+  nikkei-box-breakout: {pct: 1, mode: tighten, tighten_above: 2}   # Nikkei Box Breakout - only stops > 2 % tightened to 1 %. 10y: net $6.57M -> $5.99M, DD $314k -> $290k, net/DD 20.89 -> 20.67

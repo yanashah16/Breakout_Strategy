@@ -79,6 +79,7 @@ def dep(tmp_path, monkeypatch):
     card = {"id": "x", "name": "Test", "default_qty": [1, 2], "family": "S&P 500"}
     cfg = {"id": "x@mes", "strategy": "x", "market": "MES", "qty": [1, 2], "enabled": True, "account": "DU_B"}
     d = DEP.Deployment(cfg, card, Logic(), markets.get("MES"), hub, S())
+    d.trade_px = 7000.0          # live: the engine feeds the traded contract's price (entries wait without it)
     return d, hub
 
 

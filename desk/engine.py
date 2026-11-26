@@ -140,6 +140,8 @@ class Engine:
             log.error(f"deployment {c['id']} not built: {exc}")
             return None
         d.price_of = lambda cid: self.px.get(int(cid)) if cid else None
+        d.notify = self.event
+        d.others_held = lambda d=d: self._others_held(d)
         self.deps[c["id"]] = d
         return d
 
@@ -168,7 +170,7 @@ class Engine:
     def remove(self, did: str):
         with self.lock:
             d = self.deps[did]
-            if d.held or d.trade or d.order:
+            if d.held or d.trade or d.order or d.bstops.legs:
                 raise ValueError("This strategy still has an open trade. Close it first.")
             self.cfgs = [c for c in self.cfgs if c["id"] != did]
             del self.deps[did]
@@ -429,7 +431,7 @@ class Engine:
 
     def event(self, text: str, level: str = "info"):
         append_jsonl(EVENTS, {"time": now_iso(), "level": level, "text": text})
-        getattr(log, "warning" if level == "warn" else "info")(text)
+        getattr(log, {"warn": "warning", "error": "error"}.get(level, "info"))(text)
 
     # ================================================================== thread
     def start(self):
@@ -455,7 +457,8 @@ class Engine:
     # ================================================================== one cycle
     def active(self) -> List[Deployment]:
         """Deployments that need data: switched on, or still holding / working something."""
-        return [d for d in self.deps.values() if d.enabled or d.trade or d.held or d.order or d.roll]
+        return [d for d in self.deps.values()
+                if d.enabled or d.trade or d.held or d.order or d.roll or d.bstops.legs]
 
     def cycle(self):
         now = pd.Timestamp.now(tz="UTC")
@@ -520,7 +523,7 @@ class Engine:
         if sym in self.books or sym in self._warming:
             return
         spec = mkts.get(sym)
-        book = BarBook(sym, spec.exchange, self.s.warmup_days, self.s.bar_settle_seconds)
+        book = BarBook(sym, spec.exchange, self.s.warmup_days, self.s.bar_settle_seconds, spec.trading_class)
         self._warming.add(sym)
 
         def warm():
@@ -735,6 +738,33 @@ class Engine:
             return (cid, choice) if cid else (None, choice)
         return self.contracts.get(d.market.symbol) or (None, None)
 
+    BLIND_SECS = 120.0      # an open position without a live price this long -> an error event (once)
+
+    def _watch_blind(self, d: Deployment, sig: Optional[float]):
+        """The desk manages stops itself: while there is no live price an open position is protected only by
+        its stop orders at IBKR (live, broker stops on) - or not at all. Say so loudly once, and again when
+        prices are back."""
+        blind = getattr(self, "_blind", None)
+        if blind is None:
+            blind = self._blind = {}
+        open_pos = bool(d.trade is not None and getattr(d.trade, "is_open", True)) or bool(d.held)
+        st = blind.get(d.id)
+        if sig is not None or not open_pos:
+            if st and st.get("warned"):
+                self.event(f"{d.id}: live prices are back after {time.monotonic() - st['since']:.0f}s - "
+                           f"stops are watched again", "warn")
+            blind.pop(d.id, None)
+            return
+        if st is None:
+            blind[d.id] = {"since": time.monotonic(), "warned": False}
+        elif not st["warned"] and time.monotonic() - st["since"] >= self.BLIND_SECS:
+            st["warned"] = True
+            at_ibkr = sum(1 for r in d.bstops.legs.values() if r.get("state") == "working")
+            self.event(f"{d.id}: OPEN POSITION WITHOUT LIVE PRICES for {self.BLIND_SECS:.0f}s+ "
+                       f"(hub / IBKR data down) - the desk is not watching its stop"
+                       + (f"; {at_ibkr} stop order(s) rest at IBKR." if at_ibkr else
+                          " and NO stop order rests at IBKR. Check it in TWS."), "error")
+
     def _prices(self, act: List[Deployment], now: pd.Timestamp):
         want = {}
         today = now_ny().date()
@@ -759,6 +789,9 @@ class Engine:
         if not want:
             return
         q = self.hub.prices(list(want.values()))
+        for cid in want:                       # no fresh price this poll (hub down, MDS not ready, no quote):
+            if cid not in q:                   # forget the old one - never trade on a frozen price
+                self.px.pop(cid, None)
         for cid, p in q.items():
             if p.get("stale"):
                 self.px.pop(cid, None)
@@ -769,6 +802,8 @@ class Engine:
                 v = (b + a) / 2 if b > 0 and a > 0 else None
             if v:
                 self.px[cid] = float(v)
+            else:
+                self.px.pop(cid, None)
         self.px_time = time.monotonic()
         for d in act:
             scid = (self.contracts.get(d.market.signal_symbol) or (None,))[0]
@@ -776,6 +811,7 @@ class Engine:
             sig = sp - self.book_basis.get(d.market.signal_symbol, 0.0) if sp else None
             tcid = d.pos_con_id or (self.contracts.get(d.market.symbol) or (None,))[0]
             d.trade_px = self.px.get(int(tcid)) if tcid else None
+            self._watch_blind(d, sig)
             book = self.books.get(d.market.signal_symbol)
             if book is None or not book.ready:
                 continue                               # no entries / exits before the warm-up is done
@@ -806,6 +842,16 @@ class Engine:
                 n += int(snap.get("held") or 0)
         return n
 
+    def _others_held(self, d: Deployment) -> int:
+        """Contracts on d's position contract + account that are not d's: the other Pattern Desk strategies'
+        and the Strategy Manager's. A close checks IBKR still holds d's share before it goes out."""
+        if not d.pos_con_id:
+            return 0
+        cid, acct = int(d.pos_con_id), d.trade_account
+        n = sum(o.held for o in self.deps.values()
+                if o is not d and o.pos_con_id and int(o.pos_con_id) == cid and o.trade_account == acct)
+        return n + self._others_on(cid, acct)
+
     def _reconcile(self, act: List[Deployment]):
         self._next_reconcile = time.monotonic() + 60 * self.s.reconcile_minutes
         if self.s.dry_run:
@@ -816,7 +862,10 @@ class Engine:
                 by_key.setdefault((d.trade_account, int(d.pos_con_id)), []).append(d)
         for key, deps in by_key.items():
             account, cid = key
-            if any(d.order or d.roll for d in deps):
+            for d in deps:
+                if d.bstops.on and d.bstops.legs:
+                    self._guard(d, d.bstops.poll, True)   # a stop order that filled counts before comparing
+            if any(d.order or d.roll or d.bstops.busy for d in deps):
                 self._next_reconcile = time.monotonic() + 15     # an order is working: look again soon
                 continue
             spec = deps[0].market

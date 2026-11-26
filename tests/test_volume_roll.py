@@ -19,7 +19,7 @@ class Hub:
     def __init__(self, vols):
         self.vols, self.calls = vols, 0            # {expiry: {date: volume}}
 
-    def month_history(self, symbol, exchange, bar_size, duration, expiry):
+    def month_history(self, symbol, exchange, bar_size, duration, expiry, **kw):
         self.calls += 1
         if expiry not in self.vols:
             return None

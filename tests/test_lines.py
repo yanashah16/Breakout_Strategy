@@ -13,7 +13,7 @@ def test_cards_build_on_the_lines_engine():
     lines = {k for k, c in cards.items() if c.get("engine") == "lines"}
     assert lines == {"es-multi-touch-break", "nq-multi-touch-break", "nq-zone-bounce-reverse", "es-zone-retest-reverse"}
     for k in lines:
-        assert cards[k]["experimental"] is True
+        assert cards[k]["experimental"] is False         # the research settings, no longer marked experimental
 
 
 def test_runner_lock_after_tp1():

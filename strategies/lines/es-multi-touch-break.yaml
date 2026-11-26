@@ -7,7 +7,6 @@
 #   2016-21 $62k (+0.08 R) | 2022-26 $77k (+0.10 R). Long $122k, short only $17k.
 #   1 contract fixed (risk_usd: null): 0 tick net/DD 5.77, 1 tick 5.27.
 #   WATCH: very sharp peak (pivot 3 -> 1.7, touches 3 -> 1.2, stop 10 ATR -> 3.0). In-sample, no walk-forward yet.
-# experimental: in-sample settings, no walk-forward yet - the page warns before switching on.
 id: es-multi-touch-break
 name: S&P Multi-Touch Break
 family: S&P 500
@@ -23,7 +22,7 @@ how_it_enters: 'Draws the best trend line through several swing highs or lows (a
 how_it_exits: 'Whole position to one target at 1.25 R. Closes after 864 candles (72 h) if still open. Sized by risk: each
   trade risks at most $1,000 at its stop (whole contracts, rounded down; skipped if 1 contract would risk more). The boxes
   set the Target : Runner split.'
-experimental: true
+experimental: false
 default_qty:
 - 1
 - 0

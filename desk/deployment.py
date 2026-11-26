@@ -9,6 +9,7 @@ It owns:
   * order    - at most one working hub order; the rules say what to hold, the order fixes the difference
   * roll     - moving the open position to another contract month (two orders in one hub batch:
                close the old month, open the new one). The trade itself - stop, targets, legs - is kept.
+  * bstops   - live only: each open leg's stop also rests at IBKR as a stop order (desk/brokerstops.py)
 Every change is saved to state/deployments/<id>.json, so a restart continues where it stopped.
 """
 from __future__ import annotations
@@ -24,8 +25,9 @@ import pandas as pd
 
 from desk import markets as mkts
 from desk.bars import bucket
+from desk.brokerstops import BrokerStops
 from desk.logic.base import Logic, Plan
-from desk.settings import STATE
+from desk.settings import ROOT, STATE
 from desk.store import append_jsonl, read_json, write_json
 from desk.trade import REASON, Exit, Trade
 
@@ -33,6 +35,42 @@ log = logging.getLogger("desk.deploy")
 NAN = float("nan")
 JOURNAL = STATE / "journal.jsonl"
 _POLL_SECS = 1.5
+STOP_CAPS_FILE = ROOT / "config" / "stop_caps.yaml"
+
+
+def load_stop_caps(path=STOP_CAPS_FILE) -> dict:
+    """config/stop_caps.yaml: {"mode": off | skip | tighten, "caps": {strategy id: cap}}. A cap is either
+    a number = max stop in POINTS of the signal market (with the file's mode), or {pct: x, mode: skip | tighten} =
+    max stop x % of the entry price, with its own mode; + skip_above: y = a stop wider than y % is always skipped
+    (tighten to x %, but no trade above y %); + tighten_above: z = only a stop wider than z % is tightened to x %
+    (stops between x and z % are kept as they are). Missing file = off."""
+    import yaml
+    try:
+        d = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return {"mode": "off", "caps": {}}
+    mode = str(d.get("mode") or "off").lower()
+    if mode not in ("off", "skip", "tighten"):
+        log.error(f"stop_caps.yaml: unknown mode {mode!r} - caps are off")
+        mode = "off"
+    caps = {}
+    for k, v in (d.get("caps") or {}).items():
+        if isinstance(v, dict):
+            m = str(v.get("mode") or mode).lower()
+            if m not in ("off", "skip", "tighten"):
+                log.error(f"stop_caps.yaml: {k}: unknown mode {m!r} - no cap")
+                continue
+            if v.get("pct"):
+                caps[str(k)] = {"pct": float(v["pct"]), "mode": m, "skip_above": float(v.get("skip_above") or 0),
+                                "tighten_above": float(v.get("tighten_above") or 0)}
+            elif v.get("pts"):
+                caps[str(k)] = {"pts": float(v["pts"]), "mode": m}
+        elif v:
+            caps[str(k)] = float(v)
+    return {"mode": mode, "caps": caps}
+
+
+STOP_CAPS = load_stop_caps()
 _RETRY_SECS = 20
 
 
@@ -77,6 +115,11 @@ class Deployment:
         self.now = lambda: pd.Timestamp.now(tz="UTC")     # replaced by the replay test's clock
         self.price_of = lambda con_id: None                # live price of any contract (set by the engine)
         self.account_bad = ""                              # set by the engine: account not in the IBKR login
+        self.notify = lambda text, level="info": getattr(log, {"error": "error", "warn": "warning"}.get(
+            level, "info"))(text)                          # an engine event (set by the engine)
+        self.others_held = lambda: 0                       # contracts others hold on our contract + account
+        self.bstops = BrokerStops(self)                    # saved
+        self._short = None                                 # IBKR holds less than a close needs: (checks, since)
         self.restore()
 
     # ================================================================== config
@@ -117,6 +160,53 @@ class Deployment:
             return q
         base, big = self.logic.leg_qty(False), self.logic.leg_qty(True)
         return [int(round(qk * (b / a))) if a else qk for qk, a, b in zip(q, base, big)]
+
+    def stop_cap_at(self, px) -> float:
+        """Widest stop allowed in points at entry price px: this deployment's own "max_stop_pts", else
+        config/stop_caps.yaml (points, or pct % of px). 0 = no cap."""
+        v = self.cfg.get("max_stop_pts")
+        if v is None:
+            v = STOP_CAPS["caps"].get(self.card.get("id", ""))
+        if isinstance(v, dict):
+            if v.get("pct"):
+                return float(v["pct"]) / 100.0 * abs(float(px))
+            v = v.get("pts")
+        return float(v or 0.0)
+
+    @property
+    def stop_cap(self) -> float:
+        """the cap in points (a % cap: at the last signal price)"""
+        return self.stop_cap_at(self.signal_px or 0.0)
+
+    @property
+    def stop_cap_mode(self) -> str:
+        v = STOP_CAPS["caps"].get(self.card.get("id", ""))
+        own = v.get("mode") if isinstance(v, dict) and self.cfg.get("max_stop_pts") is None else None
+        return str(self.cfg.get("stop_cap_mode") or own or STOP_CAPS["mode"])
+
+    def cap_trigger_at(self, px) -> float:
+        """the stop width (points) above which the cap acts: the cap itself, or tighten_above % of px when set"""
+        cap = self.stop_cap_at(px)
+        own = STOP_CAPS["caps"].get(self.card.get("id", ""))
+        if isinstance(own, dict) and self.cfg.get("max_stop_pts") is None and float(own.get("tighten_above") or 0) > 0:
+            return max(cap, float(own["tighten_above"]) / 100.0 * abs(float(px)))
+        return cap
+
+    def _cap_stop(self, tr, cap: float):
+        """tighten: the stop moves to `cap` points from the entry; targets and trailing keep their price distances."""
+        s = tr.side
+        if isinstance(tr, Trade):
+            return tr                                          # built capped in _enter
+        if hasattr(tr, "x_sl"):                                # FlatTrade: targets are ATR based already
+            tr.stop0 = tr.entry - s * cap
+            tr.x_sl = s * tr.stop0
+            tr.risk = tr.x_e - tr.x_sl
+            tr._ui()
+        elif hasattr(tr, "stop_cap"):                          # BoxTrade: targets from the box unit, stop capped
+            tr.stop_cap = cap
+            tr._levels(tr.entry if tr.is_rev else tr.anchor)
+            tr.set_entry(tr.entry)
+        return tr
 
     @property
     def risk_usd(self) -> float:
@@ -172,7 +262,7 @@ class Deployment:
             "pos_con_id": self.pos_con_id, "pos_expiry": self.pos_expiry, "pos_account": self.pos_account,
             "order": self.order, "roll": self.roll,
             "pending_exits": self.pending_exits, "closed_bar": self.closed_bar, "attention": self.attention,
-            "last_signal": self.last_signal, "saved": now_iso()})
+            "last_signal": self.last_signal, "broker_stops": self.bstops.to_dict(), "saved": now_iso()})
 
     def restore(self):
         d = read_json(self.path) or {}
@@ -193,6 +283,10 @@ class Deployment:
         self.closed_bar = d.get("closed_bar")
         self.attention = d.get("attention") or ""
         self.last_signal = d.get("last_signal")
+        self.bstops.load(d.get("broker_stops"))
+        if self.bstops.legs:
+            log.info(f"[{self.id}] restored {len(self.bstops.legs)} stop order(s) at IBKR: "
+                     + ", ".join(r["key"] for r in self.bstops.legs.values()))
         if self.held or self.trade:
             log.info(f"[{self.id}] restored: holding {self.held:+d}, trade {'open' if self.trade else 'none'}")
 
@@ -397,8 +491,29 @@ class Deployment:
         if not con_id:
             self.error = "no contract for this market yet"
             return
+        if not self.settings.dry_run and self.trade_px is None:
+            # no live price of the traded contract (hub / IBKR market data down): the signal-vs-traded month
+            # difference (basis) cannot be measured, so stop / targets could land in the wrong place - wait
+            if getattr(self, "_no_px_logged", None) != p.anchor:
+                self._no_px_logged = p.anchor
+                log.warning(f"[{self.id}] entry held: no live price for the traded contract - waiting for prices")
+            self.error = "entry held: no live price for the traded contract (hub / IBKR market data)"
+            return
         if self._late(p, px, when):
             self.last_anchor[str(p.side)] = p.anchor      # this pattern is spent: never chase it later
+            self._drop(p)
+            self.save()
+            return
+        dist = abs(float(px) - float(p.stop))
+        cap, cap_mode = self.stop_cap_at(px), self.stop_cap_mode
+        capped = cap > 0 and cap_mode in ("skip", "tighten") and dist > self.cap_trigger_at(px) + 1e-9
+        own = STOP_CAPS["caps"].get(self.card.get("id", ""))
+        sk = float(own.get("skip_above") or 0) if isinstance(own, dict) and self.cfg.get("max_stop_pts") is None else 0.0
+        if sk > 0 and dist > sk / 100.0 * abs(float(px)) + 1e-9:
+            capped, cap_mode = True, "skip"                    # above skip_above: never traded
+        if capped and cap_mode == "skip":
+            log.info(f"[{self.id}] stop {dist:g} pts is wider than the cap {cap:g} - trade skipped")
+            self.last_anchor[str(p.side)] = p.anchor          # this pattern is spent
             self._drop(p)
             self.save()
             return
@@ -406,15 +521,26 @@ class Deployment:
         if sum(q) <= 0:
             return
         if self.risk_usd > 0:
-            q = self.risk_qty(q, abs(float(px) - float(p.stop)))
+            q = self.risk_qty(q, cap if capped else dist)
             if sum(q) <= 0:
                 return
         if hasattr(self.logic, "make_trade"):
             tr = self.logic.make_trade(p, float(px), q, when)
+            if capped:
+                tr = self._cap_stop(tr, cap)
         else:
-            tr = Trade(side=p.side, entry=float(px), stop0=float(p.stop), q=q, tp_mode=p.tp_mode, tp_r=p.tp_r,
-                       tp_dist=p.tp_dist, tp_price=p.tp_price, tp2_r=p.tp2_r, trail_r=p.trail_r,
+            stop0, tp_mode, tp_dist, tp2_r, trail_r = float(p.stop), p.tp_mode, p.tp_dist, p.tp2_r, p.trail_r
+            if capped:                                  # stop at the cap; targets / trail keep their point distances
+                k = dist / cap
+                stop0 = float(px) - p.side * cap
+                if tp_mode not in ("dist", "price"):
+                    tp_mode, tp_dist = "dist", p.tp_r * dist
+                tp2_r, trail_r = p.tp2_r * k, p.trail_r * k
+            tr = Trade(side=p.side, entry=float(px), stop0=stop0, q=q, tp_mode=tp_mode, tp_r=p.tp_r,
+                       tp_dist=tp_dist, tp_price=p.tp_price, tp2_r=tp2_r, trail_r=trail_r,
                        entry_minute=bucket(pd.Timestamp(when), 1).isoformat(), lock_px=float(p.lock_px or 0.0))
+        if capped:
+            log.info(f"[{self.id}] stop {dist:g} pts capped to {cap:g} (stop {p.stop:g} -> {tr.stop0:g})")
         if tr.risk <= 0:
             log.info(f"[{self.id}] entry at {px:g} would be past the stop {p.stop:g} - skipped")
             return
@@ -429,6 +555,8 @@ class Deployment:
                      "trigger": float(px), "boost": p.boost, "eth": p.eth, "basis": 0.0, "fills": [],
                      "entry_fill": None, "contract": mkts.label(self.market.symbol, expiry),
                      "qty": list(q), "exits": [], "account": self.account, "roll_adj": 0.0, "rolls": []}
+        if capped:
+            self.meta["stop_capped"] = {"from": float(p.stop), "to": float(tr.stop0), "cap": cap}
         log.info(f"[{self.id}] ENTER {'LONG' if p.side > 0 else 'SHORT'} {sum(q)} {self.meta['contract']} "
                  f"trigger {px:g} stop {p.stop:g} tp1 {tr.tp1:g}")
         self.save()
@@ -466,6 +594,14 @@ class Deployment:
             # never send anything for an account this login does not manage: on a one-account login the
             # hub would route it to the only account there is (another account's money)
             return
+        stops = self.bstops.on and not self.roll
+        if stops:
+            self.bstops.poll()                           # a broker stop fill changes `held`: book it first
+        self._sync_orders()
+        if stops and not self.roll:
+            self.bstops.maintain()                       # stop orders follow the trade's stops
+
+    def _sync_orders(self):
         if self.roll:
             self._roll_poll()                            # exits wait until the position is in one month again
             return
@@ -487,6 +623,10 @@ class Deployment:
             self.error = "no contract to trade"
             return
         reducing = abs(self.target()) < abs(self.held) or self.target() * self.held < 0
+        if reducing and self.bstops.on:
+            delta = self._broker_checked(delta)
+            if not delta:
+                return
         word = "close" if reducing else "open"
         acct = self.trade_account
         key = self.hub.order_key(f"{self.id}_{word}_{uuid.uuid4().hex[:8]}", acct)
@@ -532,6 +672,45 @@ class Deployment:
             self._poll()
             if not self.order and self.trade and self.meta.get("reverse") and self.meta.get("entry_fill") is None:
                 self.sync()                                # practice mode: the reverse entry right after its close
+
+    def _broker_checked(self, delta: int) -> int:
+        """Live with stop orders, before a closing order: (1) no stop order of the exiting legs can still
+        fill (cancelled and confirmed, or filled and booked), (2) IBKR still holds what is to be closed -
+        the stop may have filled while the net was down. Returns what may be sent now (0 = not now);
+        never more than IBKR holds, so a close can never flip the position."""
+        if not self.bstops.ready_to_close():
+            return 0
+        acct = self.trade_account
+        pos = self.hub.positions(self.market.broker_symbol, account=acct)
+        if pos is None:
+            if not self.meta.get("broker_stop"):
+                return delta                               # no stop ever rested at IBKR: nothing could have filled
+            self._retry_at = time.monotonic() + 5          # cannot see the account: never guess
+            return 0
+        broker = 0
+        for p in pos:
+            if int(p.get("con_id") or 0) == int(self.pos_con_id):
+                a = [x for x in p.get("accounts") or [] if x.get("account") == acct]
+                broker = int(round(float(a[0]["qty"]))) if a else 0
+        side = 1 if self.held > 0 else -1
+        avail = max(0, side * (broker - int(self.others_held() or 0)))
+        if avail >= abs(delta):
+            self._short = None
+            return delta
+        n, since = self._short or (0, time.monotonic())
+        self._short = (n + 1, since)
+        if n + 1 < 3:                                      # another strategy's fill may not be booked yet
+            log.warning(f"[{self.id}] close of {abs(delta)} held back: IBKR shows {broker:+d} "
+                        f"({avail} of ours) - checking again")
+            self._retry_at = time.monotonic() + 10
+            return 0
+        self._short = None
+        self.attention = (f"IBKR holds only {avail} of the {abs(delta)} contracts this strategy wanted to close "
+                          f"({broker:+d} in {acct}). Check the position in TWS, then press "
+                          f"'Positions are correct'.")
+        self.notify(f"{self.id}: {self.attention}", "error")
+        self.save()
+        return int(math.copysign(avail, delta)) if avail else 0
 
     def _poll(self):
         o = self.order
@@ -650,6 +829,9 @@ class Deployment:
             return why_not
         if int(con_id) == int(self.pos_con_id):
             return "The position is already in that month."
+        if self.bstops.on and not self.bstops.clear_for_roll():
+            # the old month's stop orders go first: confirmed cancelled, they cannot fill during the roll
+            return "The stop orders at IBKR are being cancelled first - the position moves in a moment."
         q, long_ = abs(self.held), self.held > 0
         legs = [{"role": "close", "con_id": int(self.pos_con_id), "expiry": self.pos_expiry,
                  "action": "SELL" if long_ else "BUY"},
@@ -736,6 +918,7 @@ class Deployment:
                 self.error = "could not move to the next month (orders rejected) - still in the old month"
                 log.error(f"[{self.id}] roll abandoned, nothing filled - position unchanged")
                 self.roll = None
+                self.bstops.paused_until = 0.0            # the stop orders go back on the old month
                 self.save()
                 return
             old_name = mkts.label(self.market.symbol, r["from"])
@@ -769,6 +952,7 @@ class Deployment:
                                                           "roll": lg["role"]})
         self.pos_con_id, self.pos_expiry = int(open_["con_id"]), open_["expiry"]
         self.meta["contract"] = new_name
+        self.bstops.paused_until = 0.0                    # stop orders are placed on the new month now
         self.error = ""
         log.info(f"[{self.id}] ROLLED {r['qty']} {old_name} @ {c_px} -> {new_name} @ {o_px} "
                  f"(spread {spread:+g}); the trade continues in {new_name}")
@@ -829,6 +1013,9 @@ class Deployment:
         tr = self.logic.make_reverse(old)
         if tr is None:
             return
+        cap = self.stop_cap_at(tr.entry)
+        if cap > 0 and self.stop_cap_mode == "tighten" and abs(tr.risk) > self.cap_trigger_at(tr.entry) + 1e-9:
+            tr = self._cap_stop(tr, cap)
         max_chase = float(getattr(self.settings, "entry_max_chase_r", 0.5) or 0)
         live, risk = self.signal_px, abs(tr.risk)
         if max_chase > 0 and live is not None and not math.isnan(live) and risk > 0:

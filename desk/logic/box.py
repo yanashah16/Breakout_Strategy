@@ -126,6 +126,7 @@ class BoxTrade:
     is_rev: bool = False
     entry_minute: str = ""
     skip_minute: str = ""
+    stop_cap: float = 0.0                # > 0: the stop is at most this many points from the anchor (stop cap)
     # ---- state
     tps: List[float] = field(default_factory=lambda: [NAN, NAN, NAN])
     stop_px: float = NAN
@@ -158,7 +159,10 @@ class BoxTrade:
         d = self.side
         self.tps = [a + d * self._r(self.x_tp1), a + d * (1e9 if math.isnan(self.x_tp2) else self._r(self.x_tp2)),
                     a + d * self._r(self.x_tp3)]
-        self.stop_px = a - d * self._r(1.0)
+        sl = self._r(1.0)
+        if self.stop_cap > 0:
+            sl = min(sl, max(1.0, math.floor(self.stop_cap / self.tick + 1e-9)) * self.tick)
+        self.stop_px = a - d * sl
         self.stop0 = self.stop_px
 
     def set_entry(self, px: float):
