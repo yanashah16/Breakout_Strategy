@@ -1,0 +1,607 @@
+//@version=6
+// HOLD FIX 2026-11-26: the max-hold time exit fills at the open of the first candle at / after entry + hold days (was:
+//   the candle after the one that closes past it, e.g. Sunday 18:15 instead of 18:00 after a weekend).
+// LEG FIX 2026-11-26 (pre-existing Pine != Python): the Target-1 leg and the trailing leg may close in any order
+//   (each keeps its own target / trail); the reverse stays armed while an open leg still stops at the initial SL
+//   (Python: a leg stopped at the initial SL within N candles reverses, full size q1 + q2).
+// STOP CAP added 2026-11-26 (config/stop_caps.yaml nq-flatzone-15m: {pct: 0.5, mode: tighten}), = backtest/engines/flatzone_backtest.py:
+//   at the entry fill, stop distance = |fill - stop|; wider than pct % x fill -> tighten: stop = fill -/+ pct % (targets, trail,
+//   lock keep their levels; the reverse uses the capped distance) | skip: no trade. Inputs 'Stop cap' (off = the old script).
+//   The fill (next candle open) is not known at the breakout close: the entry candle uses the breakout close as the fill,
+//   from its close on the real fill price is used (skip is decided on the breakout close).
+// use_bar_magnifier = true added 2026-11-25: exits fill on 1-minute intrabars like flatzone_backtest.py (1-minute paths).
+// Flat Zone Breakout - NQ 15m, MORE than 1000 trades = flatzone/flatzone_NQ_15m_hi.yaml (optimised 2026-11-22).
+//   zone 9-30 candles (body), ATR(50) height <= 1.9, slope 70 %, break 100 % (body), Both, SL 1.0 x ATR(10)
+//   T1 3.0 x ATR, trail 8.0 x ATR, T2 cap 20 x ATR, profit lock 4.0 ATR -> SL entry + 1.0 ATR
+//   reverse if stopped within 3 candles, volume >= 0.8 x same-time avg (20 days), x2 size at >= 4.0 x
+//   closed after 5 days, no entries 14:00-16:00 NY
+//   size x4 / x3 / x2 / x1 by NQ price (<4000 / 4000-6000 / 6000-8000 / >=8000).
+// Python 2016-10..2026-10, $2.50 / contract / fill: 1 tick: net $1,727k, max DD $61k, net/DD 28.50, 2177 trades (4354 legs), PF 1.66.
+//   0 slip net/DD 30.50 | 2 ticks 26.56 | 2016-22 net/DD 20.6, 2023-26 19.1 | neighbours median 21.4
+// Profit lock and the time exit: Python checks every 1-minute bar, the Pine at each candle close (exit at the next open).
+// Volume = NQ1! volume; TradingView fills differ a bit from the Python 1-minute fills.
+// TradingView settings: chart NQ1! 15 minutes, Properties -> commission 2.5 per contract, slippage 1 tick.
+strategy("Flat Zone Breakout NQ 15m HI", shorttitle = "FZ NQ15 HI", overlay = true, use_bar_magnifier = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, initial_capital = 100000, default_qty_type = strategy.fixed, default_qty_value = 1, pyramiding = 0, margin_long = 0, margin_short = 0, commission_type = strategy.commission.cash_per_contract, commission_value = 2.5)
+
+// ───────────── Zone inputs ─────────────
+grpZ = "Zone"
+minBars  = input.int(9, "Min candles in zone", minval = 3, group = grpZ)
+maxBars  = input.int(30, "Max candles in zone", minval = 5, maxval = 300, group = grpZ)
+boxSrc   = input.string("Body (open+close)", "Box source", options = ["Close only", "Body (open+close)"], group = grpZ, tooltip = "Close only: closing prices only. Body: the whole candle body. Wicks never count.")
+atrLen   = input.int(50, "Zone ATR length", minval = 1, group = grpZ)
+maxHAtr  = input.float(1.9, "Max box height (x ATR)", minval = 0.1, step = 0.1, group = grpZ)
+maxSlope = input.float(70, "Max slope (% of box height)", minval = 0, maxval = 200, step = 5, group = grpZ, tooltip = "The regression line of the zone's closes may move at most this % of the box height over the zone.")
+
+grpB = "Breakout"
+breakMode = input.string("Body size", "Break rule", options = ["Close beyond edge", "Body size"], group = grpB, tooltip = "Close beyond edge: close at least X % of the height beyond the edge.\nBody size: close beyond the edge AND breakout candle body >= X % of the height.")
+breakPct  = input.float(100, "Break size (% of box height)", minval = 0, step = 5, group = grpB)
+
+// ───────────── Volume inputs ─────────────
+grpVo = "Volume (breakout candle)"
+volOn    = input.bool(true, "Volume filter on", group = grpVo)
+volDays  = input.int(20, "Same-time average: days", minval = 3, group = grpVo, tooltip = "Breakout candle volume / average volume of the same time-of-day candle over this many earlier days (today not included).")
+volMin   = input.float(0.8, "Trade only if volume ratio >=", minval = 0, step = 0.1, group = grpVo)
+boostOn  = input.bool(true, "Bigger size on big volume", group = grpVo)
+volBoost = input.float(4.0, "Boost if volume ratio >=", minval = 0, step = 0.1, group = grpVo)
+volMult  = input.int(2, "Boost quantity x", minval = 1, group = grpVo)
+
+// ───────────── Trade inputs ─────────────
+grpT = "Trade"
+direction = input.string("Both", "Direction", options = ["Both", "Long only", "Short only"], group = grpT)
+tAtrLen   = input.int(10, "Target/Trail ATR length", minval = 1, group = grpT)
+qtyT1     = input.int(1, "Qty at Target 1", minval = 0, group = grpT)
+t1Atr     = input.float(3.0, "Target 1 (x ATR)", minval = 0.1, step = 0.1, group = grpT)
+qtyT2     = input.int(2, "Qty at Target 2 (trailing)", minval = 0, group = grpT)
+trailAtr  = input.float(8.0, "Target 2 trailing distance (x ATR)", minval = 0.1, step = 0.1, group = grpT, tooltip = "Trailing stop this many ATR behind the best price.")
+trailAct  = input.float(0.0, "Trailing starts at (x ATR profit)", minval = 0, step = 0.1, group = grpT, tooltip = "0 = trailing from the entry.")
+t2Use     = input.bool(true, "Target 2 cap on", group = grpT)
+t2Atr     = input.float(20, "Target 2 cap (x ATR)", minval = 0.1, step = 0.5, group = grpT, tooltip = "The trailing contracts close at most this many ATR from the breakout close (reverse trade: from its entry).")
+holdOn    = input.bool(true, "Max holding time on", group = grpT)
+holdDays  = input.float(5, "Close the trade after (days)", minval = 0.1, step = 0.5, group = grpT, tooltip = "Whole trade closed at market once it is open this many x 24 h (reverse trade: counted from the reverse). Weekend -> first candle after it.")
+slMode    = input.string("ATR", "Stop Loss", options = ["Box opposite side", "Box middle", "ATR"], group = grpT)
+slAtr     = input.float(1.0, "SL (x ATR) - ATR mode only", minval = 0.1, step = 0.1, group = grpT)
+beAfterT1 = input.bool(false, "Breakeven after Target 1", group = grpT)
+lockUse   = input.bool(true, "Profit lock on", group = grpT)
+beAtr     = input.float(4.0, "Profit lock trigger (x ATR profit from entry)", minval = 0.1, step = 0.1, group = grpT, tooltip = "Then the SL of ALL open contracts moves to entry + lock ATR (ATR = breakout candle ATR(Target/Trail ATR length)). Also on reverse trades.")
+beLock    = input.float(1.0, "Profit lock: SL at entry + x ATR (0 = cost)", minval = 0, step = 0.1, group = grpT)
+revOn     = input.bool(true, "Reverse on early stop", group = grpT)
+revBars   = input.int(3, "Reverse: stop hit within N candles (entry candle = 1)", minval = 1, group = grpT, tooltip = "If the breakout trade's first stop is hit within this many candles, take the opposite trade at the stop price. Its SL = the same points on the other side, same Target 1 / trailing. Only once.")
+grpC = "Stop cap"
+capOn   = input.bool(true, "Stop cap on", group = grpC)
+capMode = input.string("tighten", "Cap mode", options = ["tighten", "skip"], group = grpC, tooltip = "tighten: a stop wider than the cap moves to entry -/+ cap (targets / trail / lock unchanged, the reverse uses the capped distance). skip: no trade.")
+capPct  = input.float(0.5, "Max stop (% of entry price)", minval = 0, step = 0.1, group = grpC)
+
+// ───────────── Size by NQ price ─────────────
+grpQ = "Size by NQ price"
+tierOn  = input.bool(false, "Quantity by price level", group = grpQ)
+tierStr = input.string("2000:4, 4000:3, 6000:2, 8000:1", "Levels  price:multiplier", group = grpQ, tooltip = "Quantity x the multiplier of the highest level <= the breakout candle close (below the lowest level: its multiplier). Default: <4000 x4, 4000-6000 x3, 6000-8000 x2, >=8000 x1.")
+
+// ───────────── Filters (breakout candle) ─────────────
+grpF = "Filters (breakout candle)"
+skipOn  = input.bool(true, "Skip hours on", group = grpF, tooltip = "No entries from breakouts on candles that OPEN inside this New York window (may wrap midnight, e.g. 22:00-02:00).")
+skipStr = input.string("14:00-16:00", "Skip window HH:MM-HH:MM (New York)", group = grpF)
+adxOn   = input.bool(false, "ADX filter on", group = grpF, tooltip = "Trade only if ADX (Wilder) of the chart candles at the breakout candle close is >= the minimum. Low ADX = sideways market.")
+adxLen  = input.int(14, "ADX length", minval = 1, group = grpF)
+adxMin  = input.float(25.0, "ADX minimum", minval = 0, step = 1, group = grpF)
+
+// ───────────── Visual ─────────────
+grpV = "Visual"
+showTrig   = input.bool(true, "Show trigger levels (active zone)", group = grpV)
+showFailed = input.bool(false, "Show failed zones (grey)", group = grpV)
+colActive  = input.color(color.blue, "Active zone", group = grpV)
+colUp      = input.color(color.teal, "Bullish breakout", group = grpV)
+colDn      = input.color(color.red, "Bearish breakout", group = grpV)
+
+// ───────────── Helpers ─────────────
+float hiV = boxSrc == "Close only" ? close : math.max(open, close)
+float loV = boxSrc == "Close only" ? close : math.min(open, close)
+float atr  = ta.atr(atrLen)
+float tAtr = ta.atr(tAtrLen)
+float winTop = ta.highest(hiV, minBars)
+float winBot = ta.lowest(loV, minBars)
+
+f_drift(int len) =>
+    float sx  = 0.0
+    float sy  = 0.0
+    float sxx = 0.0
+    float sxy = 0.0
+    for i = 0 to len - 1
+        float x = len - 1 - i
+        float y = close[i]
+        sx  += x
+        sy  += y
+        sxx += x * x
+        sxy += x * y
+    float den   = len * sxx - sx * sx
+    float slope = den != 0 ? (len * sxy - sx * sy) / den : 0.0
+    math.abs(slope) * (len - 1)
+
+// stop cap (flatzone_backtest.py): distance fill -> stop wider than capPct % of the fill
+f_capWide(bool lg, float so, float px) =>
+    capOn and capPct > 0 and (lg ? px - so : so - px) > capPct / 100.0 * px
+f_capSl(bool lg, float so, float px) =>
+    capMode == "tighten" and f_capWide(lg, so, px) ? (lg ? px - capPct / 100.0 * px : px + capPct / 100.0 * px) : so
+
+f_valid(float t, float b, int len) =>
+    float h = t - b
+    h > 0 and h <= maxHAtr * atr and f_drift(len) <= maxSlope / 100.0 * h
+
+// price-level multiplier (levels parsed once)
+var array<float> tierLv = array.new_float()
+var array<float> tierM  = array.new_float()
+if barstate.isfirst
+    for part in str.split(tierStr, ",")
+        array<string> kv = str.split(str.trim(part), ":")
+        if array.size(kv) == 2
+            array.push(tierLv, str.tonumber(str.trim(array.get(kv, 0))))
+            array.push(tierM, str.tonumber(str.trim(array.get(kv, 1))))
+
+f_tier(float px) =>
+    float m  = 1.0
+    int   n  = array.size(tierLv)
+    if n > 0
+        float lo = array.min(tierLv)
+        m := array.get(tierM, array.indexof(tierLv, lo))
+        float best = na
+        for i = 0 to n - 1
+            float lv = array.get(tierLv, i)
+            if px >= lv and (na(best) or lv > best)
+                best := lv
+                m := array.get(tierM, i)
+    m
+
+// skip window + ADX filter
+f_hm(string s) =>
+    array<string> p = str.split(str.trim(s), ":")
+    array.size(p) == 2 ? int(str.tonumber(array.get(p, 0))) * 60 + int(str.tonumber(array.get(p, 1))) : 0
+array<string> skParts = str.split(skipStr, "-")
+int  skA   = array.size(skParts) == 2 ? f_hm(array.get(skParts, 0)) : 0
+int  skB   = array.size(skParts) == 2 ? f_hm(array.get(skParts, 1)) : 0
+int  nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+bool skipNow = skipOn and (skA <= skB ? (nyMin >= skA and nyMin < skB) : (nyMin >= skA or nyMin < skB))
+[_diP, _diM, adxV] = ta.dmi(adxLen, adxLen)
+bool adxOk = not adxOn or (not na(adxV) and adxV >= adxMin)
+
+// ───────────── Same-time-of-day average volume (New York clock) ─────────────
+int tfMin  = math.max(1, int(timeframe.in_seconds() / 60))
+int nSlots = int(math.ceil(1440.0 / tfMin))
+var matrix<float> volHist = matrix.new<float>(nSlots, volDays, na)
+var array<int>    volCnt  = array.new_int(nSlots, 0)
+int slot = int((hour(time, "America/New_York") * 60 + minute(time, "America/New_York")) / tfMin)
+float volRatio = na
+
+// ───────────── Zone state ─────────────
+var bool  active = false
+var int   zStart = na
+var float zTop   = na
+var float zBot   = na
+var box   zBox   = na
+var line  upLn   = na
+var line  dnLn   = na
+
+bool longSig  = false
+bool shortSig = false
+
+f_clearLines() =>
+    line.delete(upLn)
+    line.delete(dnLn)
+
+if barstate.isconfirmed
+    // volume ratio of THIS candle vs the same candle on earlier days, then store this candle's volume
+    int cnt = array.get(volCnt, slot)
+    if cnt >= math.max(3, int(volDays / 2))
+        float s = 0.0
+        int   k = math.min(cnt, volDays)
+        for j = 0 to k - 1
+            s += matrix.get(volHist, slot, j)
+        float avgV = s / k
+        volRatio := avgV > 0 ? volume / avgV : na
+    // ring buffer: newest at column cnt % volDays
+    matrix.set(volHist, slot, cnt % volDays, volume)
+    array.set(volCnt, slot, cnt + 1)
+
+    if active
+        float h    = zTop - zBot
+        int   len  = bar_index - zStart + 1
+        float need = breakPct / 100.0 * h
+        bool upBrk = breakMode == "Close beyond edge" ? close >= zTop + need : (close > zTop and close > open and close - open >= need)
+        bool dnBrk = breakMode == "Close beyond edge" ? close <= zBot - need : (close < zBot and close < open and open - close >= need)
+        if upBrk or dnBrk
+            longSig  := upBrk
+            shortSig := dnBrk
+            color c = upBrk ? colUp : colDn
+            box.set_right(zBox, bar_index - 1)
+            box.set_border_color(zBox, c)
+            box.set_bgcolor(zBox, color.new(c, 85))
+            box.set_text(zBox, str.tostring(len - 1) + " bars " + (upBrk ? "▲" : "▼") + " vol " + (na(volRatio) ? "na" : str.tostring(volRatio, "#.0")) + "x")
+            box.set_text_color(zBox, c)
+            line.delete(upBrk ? dnLn : upLn)
+            line.set_x2(upBrk ? upLn : dnLn, bar_index)
+            active := false
+        else
+            float nT = math.max(zTop, hiV)
+            float nB = math.min(zBot, loV)
+            if len <= maxBars and f_valid(nT, nB, len)
+                zTop := nT
+                zBot := nB
+                box.set_top(zBox, zTop)
+                box.set_bottom(zBox, zBot)
+                box.set_right(zBox, bar_index)
+                box.set_text(zBox, str.tostring(len) + " bars")
+                if showTrig
+                    float n2 = breakPct / 100.0 * (zTop - zBot)
+                    line.set_xy1(upLn, zStart, zTop + n2)
+                    line.set_xy2(upLn, bar_index, zTop + n2)
+                    line.set_xy1(dnLn, zStart, zBot - n2)
+                    line.set_xy2(dnLn, bar_index, zBot - n2)
+            else
+                if showFailed
+                    box.set_border_color(zBox, color.gray)
+                    box.set_bgcolor(zBox, color.new(color.gray, 90))
+                else
+                    box.delete(zBox)
+                f_clearLines()
+                active := false
+
+    if not active and not longSig and not shortSig and bar_index >= minBars
+        if f_valid(winTop, winBot, minBars)
+            active := true
+            zStart := bar_index - minBars + 1
+            zTop   := winTop
+            zBot   := winBot
+            zBox   := box.new(zStart, zTop, bar_index, zBot, border_color = colActive, border_width = 2, bgcolor = color.new(colActive, 88), text = str.tostring(minBars) + " bars", text_size = size.tiny, text_color = colActive, text_valign = text.align_top)
+            if showTrig
+                float n2 = breakPct / 100.0 * (zTop - zBot)
+                upLn := line.new(zStart, zTop + n2, bar_index, zTop + n2, color = colUp, style = line.style_dashed)
+                dnLn := line.new(zStart, zBot - n2, bar_index, zBot - n2, color = colDn, style = line.style_dashed)
+
+// ───────────── Trades ─────────────
+// Breakout candle close -> entry at the next candle open. SL / T1 / trailing from the breakout candle close and ATR.
+// Reverse: with the breakout trade an opposite stop-entry order sits at the SL price (first revBars candles, before T1).
+var float slLvl    = na     // breakout trade SL
+var float trActLvl = na
+var float trOffTk  = na
+var float sigAtr   = na     // ATR of the breakout candle (the reverse trade uses it too)
+var int   q1       = 0      // contracts of this trade (volume boost included)
+var int   q2       = 0
+var int   entBar   = na     // first candle of the breakout trade
+var float brkFill  = na     // breakout trade entry price (fill)
+var float rSl      = na     // reverse trade SL
+var float rT1      = na
+var float rAct     = na
+var float t1Lvl    = na     // breakout trade T1 price
+var bool  lockOn   = false  // profit lock active for the open trade
+var bool  revLive  = false  // reverse stop-entry order is working
+var string lastId  = ""
+var int   revBar   = na     // candle where the reverse trade was filled
+var int   revSz    = 0      // contracts of the reverse trade when it was opened
+var float t2Lvl    = na     // breakout trade Target 2 cap price
+var float slOrig   = na     // breakout trade SL before the stop cap
+var bool  t1Gone   = false  // Target-1 leg of the open position closed
+var bool  t2Gone   = false  // trailing leg of the open position closed
+var int   ctSeen   = 0
+var float bestP    = na     // best price of the open breakout trade (trailing level at the candle close)
+
+bool flat   = strategy.position_size == 0
+bool allowL = direction != "Short only"
+bool allowS = direction != "Long only"
+bool volOk  = not volOn or (not na(volRatio) and volRatio >= volMin)
+int  mult   = (boostOn and not na(volRatio) and volRatio >= volBoost ? volMult : 1) * (tierOn ? int(math.round(f_tier(close))) : 1)
+
+// While the reverse order is working it IS the stop: the opposite stop-entry at the SL price closes the breakout
+// trade and opens the reverse in one order. The exits then carry no stop (a stop exit at the same price would fill
+// too and leave an extra position open).
+float slNew = slMode == "Box opposite side" ? (longSig ? zBot : zTop) : slMode == "Box middle" ? (zTop + zBot) / 2 : (longSig ? close - slAtr * tAtr : close + slAtr * tAtr)
+bool capSkip = capMode == "skip" and f_capWide(longSig, slNew, close)
+if barstate.isconfirmed and flat and qtyT1 + qtyT2 > 0 and volOk and adxOk and not skipNow and not capSkip and ((longSig and allowL) or (shortSig and allowS))
+    bool lg = longSig
+    q1      := qtyT1 * mult
+    q2      := qtyT2 * mult
+    sigAtr  := tAtr
+    slOrig  := slNew
+    slLvl   := f_capSl(lg, slNew, close)          // entry candle: breakout close as the fill estimate
+    trActLvl := lg ? close + trailAct * tAtr : close - trailAct * tAtr
+    trOffTk := math.max(1, math.round(trailAtr * tAtr / syminfo.mintick))
+    entBar  := bar_index + 1
+    t1Lvl   := lg ? close + t1Atr * tAtr : close - t1Atr * tAtr
+    t2Lvl   := t2Use ? (lg ? close + t2Atr * tAtr : close - t2Atr * tAtr) : na
+    lockOn  := false
+    revLive := revOn
+    brkFill := na
+    string id = lg ? "Long" : "Short"
+    float st0 = revLive ? na : slLvl
+    strategy.entry(id, lg ? strategy.long : strategy.short, qty = q1 + q2, comment = mult > 1 ? id + " x" + str.tostring(mult) : id)
+    if q1 > 0
+        strategy.exit(lg ? "L-T1" : "S-T1", id, qty = q1, limit = t1Lvl, stop = st0, comment_profit = "T1", comment_loss = "SL")
+    if q2 > 0
+        strategy.exit(lg ? "L-T2" : "S-T2", id, qty = q2, limit = t2Lvl, stop = st0, trail_price = trActLvl, trail_offset = trOffTk, comment_profit = "T2", comment_loss = "SL", comment_trailing = "T2 trail")
+    if revLive
+        strategy.entry(lg ? "RevS" : "RevL", lg ? strategy.short : strategy.long, qty = q1 + q2, stop = slLvl, comment = "Reverse")
+
+string curId = strategy.opentrades > 0 ? strategy.opentrades.entry_id(0) : ""
+bool inBrk = curId == "Long" or curId == "Short"
+bool inRev = curId == "RevL" or curId == "RevS"
+int  absSz = int(math.abs(strategy.position_size))
+
+if inBrk and na(brkFill)
+    brkFill := strategy.position_avg_price
+    bool lgF = strategy.position_size > 0
+    slLvl := f_capSl(lgF, slOrig, brkFill)       // stop cap on the real fill price
+    if revLive
+        strategy.entry(lgF ? "RevS" : "RevL", lgF ? strategy.short : strategy.long, qty = q1 + q2, stop = slLvl, comment = "Reverse")
+if curId != lastId                     // new trade (breakout or reverse) -> lock off
+    lockOn := false
+    t1Gone := false
+    t2Gone := false
+    bestP := na
+    if inRev
+        revBar := bar_index
+        revSz  := absSz
+    lastId := curId
+if inRev
+    revLive := false
+if strategy.closedtrades > ctSeen
+    for i = ctSeen to strategy.closedtrades - 1
+        if strategy.opentrades > 0 and strategy.closedtrades.entry_id(i) == curId and strategy.closedtrades.entry_bar_index(i) == strategy.opentrades.entry_bar_index(0)
+            string xi = strategy.closedtrades.exit_id(i)
+            t1Gone := t1Gone or str.contains(xi, "-T1")
+            t2Gone := t2Gone or str.contains(xi, "-T2")
+    ctSeen := strategy.closedtrades
+if inBrk
+    bestP := strategy.position_size > 0 ? math.max(nz(bestP, high), high) : math.min(nz(bestP, low), low)
+
+// profit lock of the breakout trade (checked at the candle close)
+if inBrk and lockUse and not lockOn and barstate.isconfirmed
+    float avgL = strategy.position_avg_price
+    if strategy.position_size > 0 ? high >= avgL + beAtr * sigAtr : low <= avgL - beAtr * sigAtr
+        lockOn := true
+
+// reverse order alive only during the first revBars candles, before T1 and before the lock (checked at candle close)
+if revLive and not inRev
+    bool pending  = flat and bar_index + 1 == entBar
+    bool trAbove = trailAtr > 0 and not na(bestP) and (strategy.position_size > 0 ? bestP >= trActLvl and bestP - trOffTk * syminfo.mintick > slLvl : bestP <= trActLvl and bestP + trOffTk * syminfo.mintick < slLvl)
+    bool slLive = (q1 > 0 and not t1Gone) or (q2 > 0 and not t2Gone and not (beAfterT1 and t1Gone) and not trAbove)
+    bool keep = pending or (inBrk and slLive and not lockOn and bar_index + 1 <= entBar + revBars - 1)
+    if not keep
+        strategy.cancel("RevS")
+        strategy.cancel("RevL")
+        revLive := false
+    else if inBrk and absSz < q1 + q2
+        strategy.entry(strategy.position_size > 0 ? "RevS" : "RevL", strategy.position_size > 0 ? strategy.short : strategy.long, qty = q1 + q2, stop = slLvl)
+
+// reverse trade: SL = same points as the breakout trade's risk, other side; T1 / trail from its own entry
+if inRev
+    bool rl   = curId == "RevL"
+    if absSz > q1 + q2
+        strategy.close(curId, qty = absSz - q1 - q2)
+    float rE  = strategy.position_avg_price
+    float bE   = na(brkFill) and strategy.closedtrades > 0 ? strategy.closedtrades.entry_price(strategy.closedtrades - 1) : brkFill
+    float risk = math.abs(nz(bE, rE) - f_capSl(not rl, slOrig, nz(bE, rE)))      // breakout entry -> its SL (reversed inside the entry candle: last closed trade)
+    rSl  := rl ? rE - risk : rE + risk
+    rT1  := rl ? rE + t1Atr * sigAtr : rE - t1Atr * sigAtr
+    rAct := rl ? rE + trailAct * sigAtr : rE - trailAct * sigAtr
+    if lockUse and not lockOn and barstate.isconfirmed and bar_index > revBar and (rl ? high >= rE + beAtr * sigAtr : low <= rE - beAtr * sigAtr)
+        lockOn := true
+    float lk  = rl ? rE + beLock * sigAtr : rE - beLock * sigAtr
+    float st1 = lockOn ? (rl ? math.max(rSl, lk) : math.min(rSl, lk)) : rSl
+    bool full = not t1Gone
+    float st2 = beAfterT1 and not full and q1 > 0 ? (rl ? math.max(st1, rE) : math.min(st1, rE)) : st1
+    if q1 > 0 and not t1Gone
+        strategy.exit(rl ? "RL-T1" : "RS-T1", curId, qty = q1, limit = rT1, stop = st1, comment_profit = "T1", comment_loss = lockOn ? "Lock" : "SL")
+    int rq2 = t2Gone ? 0 : q2
+    if rq2 > 0
+        float rT2 = t2Use ? (rl ? rE + t2Atr * sigAtr : rE - t2Atr * sigAtr) : na
+        strategy.exit(rl ? "RL-T2" : "RS-T2", curId, qty = rq2, limit = rT2, stop = st2, trail_price = rAct, trail_offset = trOffTk, comment_profit = "T2", comment_loss = lockOn ? "Lock" : full ? "SL" : "BE", comment_trailing = "T2 trail")
+
+// breakout trade exits: SL (only once the reverse order is gone), breakeven after T1, profit lock
+if inBrk
+    bool  lg2  = strategy.position_size > 0
+    float avgP = strategy.position_avg_price
+    bool  full  = not t1Gone
+    bool  beNow = beAfterT1 and q1 > 0 and q2 > 0 and not full
+    float lk  = lg2 ? avgP + beLock * sigAtr : avgP - beLock * sigAtr
+    float st1 = revLive ? na : lockOn ? (lg2 ? math.max(slLvl, lk) : math.min(slLvl, lk)) : slLvl
+    float st2 = beNow and not na(st1) ? (lg2 ? math.max(st1, avgP) : math.min(st1, avgP)) : st1
+    if q1 > 0 and not t1Gone
+        strategy.exit(lg2 ? "L-T1" : "S-T1", curId, qty = q1, limit = t1Lvl, stop = st1, comment_profit = "T1", comment_loss = lockOn ? "Lock" : "SL")
+    int bq2 = t2Gone ? 0 : q2
+    if bq2 > 0
+        strategy.exit(lg2 ? "L-T2" : "S-T2", curId, qty = bq2, limit = t2Lvl, stop = st2, trail_price = trActLvl, trail_offset = trOffTk, comment_profit = "T2", comment_loss = lockOn ? "Lock" : beNow ? "BE" : "SL", comment_trailing = "T2 trail")
+
+// next candle open (CME: 17:00 NY close -> 18:00, Friday -> Sunday 18:00): the time exit fills at the open of the
+// first candle at / after entry + hold, like Python (first 1-minute bar >= entry + hold)
+f_nextOpen() =>
+    bool brk = hour(time_close, "America/New_York") == 17 and minute(time_close, "America/New_York") == 0
+    brk ? time_close + (dayofweek(time_close, "America/New_York") == dayofweek.friday ? 49 : 1) * 3600000 : time_close
+// max holding time: open this many x 24 h at the candle close -> close everything at the next open
+if holdOn and barstate.isconfirmed and strategy.opentrades > 0
+    if f_nextOpen() >= strategy.opentrades.entry_time(0) + int(holdDays * 86400000)
+        strategy.cancel("RevS")
+        strategy.cancel("RevL")
+        revLive := false
+        strategy.close_all(comment = "Time exit")
+
+// SL level on the chart while a position is open
+plot(inBrk ? slLvl : inRev ? rSl : na, "Stop Loss", color.new(color.orange, 0), 1, plot.style_linebr)
+
+alertcondition(longSig and volOk and adxOk and not skipNow and direction != "Short only",  "Flat Zone - Bullish breakout", "Flat zone broke up ({{ticker}} {{interval}}) close={{close}}")
+alertcondition(shortSig and volOk and adxOk and not skipNow and direction != "Long only", "Flat Zone - Bearish breakout", "Flat zone broke down ({{ticker}} {{interval}}) close={{close}}")
+
+// ============================================================================ real 1-minute fill times
+// TradingView's "List of trades" prints the CHART candle's open time for every fill, even with Bar Magnifier
+// (a 13:51 fill on a 5m chart shows as 13:50). The orders still fill inside the candle at the intrabar price.
+// This block finds the 1-minute candle each fill happened in - the same minute as entry_time_1m / exit_time_1m
+// in the Python backtest's trades CSV - and shows it: a label at each fill, a table of the last fills, two
+// Data Window values (entry / exit HHMM, also in "Export chart data") and one Pine Logs line per fill.
+// It only reads the strategy's own trades: it never changes an order, so the trades are the same with it on or off.
+//   entry          : first 1m candle of the fill bar that reaches the entry price (stop order / market at the open)
+//   target / stop  : first 1m candle (after the entry minute, on the entry bar) that reaches the exit price;
+//                    these levels are set at a candle close, so they cannot move inside the fill bar
+//   trailing stop  : first 1m candle that reaches the exit price AFTER the trade's best price was made
+//                    (the trail is only at that level from then on); "~" = could not be pinned, first touch shown
+//   time exit      : market order, fills at the open = first 1m candle of the bar
+// "n/a" = no 1-minute data for that candle (lower-timeframe history on TradingView is shorter than the chart's).
+GFT = "Real fill times (1-minute)"
+ftOn   = input.bool(true, "Label each fill with its real 1-minute time", group = GFT)
+ftTz   = input.string("America/New_York", "Time zone (Python backtest = America/New_York)", group = GFT)
+ftRows = input.int(12, "Table: last N fills (0 = no table)", minval = 0, maxval = 40, group = GFT)
+ftLog  = input.bool(true, "Write every fill to Pine Logs (copy / compare with Python)", group = GFT)
+
+[ftT, ftH, ftL, ftC] = request.security_lower_tf(syminfo.tickerid, "1", [time, high, low, close])
+
+// back-adjusted chart vs intrabars: same candle closes -> offset 0; otherwise shift the intrabars onto the chart
+float ftD   = array.size(ftC) > 0 ? close - array.get(ftC, array.size(ftC) - 1) : 0.0
+float ftEps = syminfo.mintick * 0.5
+
+// first 1m candle from index `from` that reaches px: going up (high >= px) or going down (low <= px); -1 = none
+ftFirst(int from, float px, bool up) =>
+    int k = -1
+    int n = array.size(ftT)
+    if from < n
+        for j = math.max(from, 0) to n - 1
+            if up ? array.get(ftH, j) + ftD >= px - ftEps : array.get(ftL, j) + ftD <= px + ftEps
+                k := j
+                break
+    k
+
+// trailing stop of side sd at px: first 1m candle reaching px once the best price `peak` is in (prior = best before this bar)
+ftTrail(int from, float px, int sd, float peak, float prior) =>
+    int k = -1
+    int n = array.size(ftT)
+    float run = prior
+    if from < n
+        for j = math.max(from, 0) to n - 1
+            float hj = array.get(ftH, j) + ftD
+            float lj = array.get(ftL, j) + ftD
+            run := sd == 1 ? (na(run) ? hj : math.max(run, hj)) : (na(run) ? lj : math.min(run, lj))
+            if sd * (run - peak) >= -ftEps and (sd == 1 ? lj <= px + ftEps : hj >= px - ftEps)
+                k := j
+                break
+    k
+
+ftStamp(int k) =>
+    k >= 0 and k < array.size(ftT) ? str.format_time(array.get(ftT, k), "yyyy-MM-dd HH:mm", ftTz) : "n/a"
+
+ftClock(int k) =>
+    k >= 0 and k < array.size(ftT) ? str.format_time(array.get(ftT, k), "HH:mm", ftTz) : "n/a"
+
+ftHHMM(int k) =>
+    k >= 0 and k < array.size(ftT) ? float(str.tonumber(str.format_time(array.get(ftT, k), "HHmm", ftTz))) : na
+
+var int   ftDone  = 0                 // closed trades already stamped
+var float ftHi    = na                // best high / low since the open position's entry (trailing exits)
+var float ftLo    = na
+var int   ftEK    = -1                // entry minute of the open position (on its entry bar)
+var string ftEId  = ""                // entry id + bar of the last stamped entry (legs share one entry)
+var array<string> ftTab = array.new<string>()
+float ftEntryPlot = na
+float ftExitPlot  = na
+
+ftAdd(string row) =>
+    array.push(ftTab, row)
+    if array.size(ftTab) > 40
+        array.shift(ftTab)
+
+// one entry (trade number no, side sd, price ep, id): returns its 1m index
+ftEntry(int no, int sd, float ep, string id, int from) =>
+    int k = ftFirst(from, ep, sd == 1)
+    string s = ftStamp(k)
+    if ftOn
+        label.new(bar_index, sd == 1 ? low : high, (sd == 1 ? "L in " : "S in ") + ftClock(k),
+                  color = color.new(sd == 1 ? color.teal : color.red, 20), textcolor = color.white,
+                  style = sd == 1 ? label.style_label_up : label.style_label_down, size = size.tiny,
+                  tooltip = "Trade " + str.tostring(no) + " entry " + id + "\n1m fill: " + s + "\nprice " + str.tostring(ep, format.mintick))
+    if ftLog
+        log.info("FILL,{0},entry,{1},{2},{3},{4}", no, sd == 1 ? "Long" : "Short", s, str.tostring(ep, format.mintick), id)
+    ftAdd(str.tostring(no) + "|" + (sd == 1 ? "Long in" : "Short in") + "|" + s + "|" + str.tostring(ep, format.mintick) + "|" + id)
+    k
+
+if true
+    int lastK = 0                     // fills of one bar are stamped in time order
+    // 1) trades closed on this bar (each exit leg is its own closed trade)
+    if strategy.closedtrades > ftDone
+        for i = ftDone to strategy.closedtrades - 1
+            int   sd  = int(math.sign(strategy.closedtrades.size(i)))
+            float ep  = strategy.closedtrades.entry_price(i)
+            int   eb  = strategy.closedtrades.entry_bar_index(i)
+            string eid = strategy.closedtrades.entry_id(i) + "@" + str.tostring(eb)
+            int from = 0
+            if eb == bar_index
+                if eid != ftEId
+                    ftEK := ftEntry(i + 1, sd, ep, strategy.closedtrades.entry_id(i), lastK)
+                    ftEntryPlot := ftHHMM(ftEK)
+                    ftEId := eid
+                from := math.max(ftEK, 0)
+            float xp = strategy.closedtrades.exit_price(i)
+            string c = strategy.closedtrades.exit_comment(i)
+            int k = -1
+            bool approx = false
+            if str.contains(c, "Time")
+                k := 0
+            else if str.contains(c, "rail")
+                float q = math.abs(strategy.closedtrades.size(i)) * syminfo.pointvalue
+                float peak = ep + sd * strategy.closedtrades.max_runup(i) / q
+                k := ftTrail(from, xp, sd, peak, eb == bar_index ? na : (sd == 1 ? ftHi : ftLo))
+                if k < 0
+                    k := ftFirst(from, xp, sd == -1)
+                    approx := true
+            else
+                bool tgt = str.startswith(c, "TP") or c == "T1" or c == "T2"
+                k := ftFirst(from, xp, tgt ? sd == 1 : sd == -1)
+            lastK := math.max(lastK, k)
+            string s = ftStamp(k) + (approx ? " ~" : "")
+            ftExitPlot := ftHHMM(k)
+            if ftOn
+                label.new(bar_index, sd == 1 ? high : low, c + " " + ftClock(k) + (approx ? "~" : ""),
+                          color = color.new(color.gray, 20), textcolor = color.white,
+                          style = sd == 1 ? label.style_label_down : label.style_label_up, size = size.tiny,
+                          tooltip = "Trade " + str.tostring(i + 1) + " exit " + c + "\n1m fill: " + s + "\nprice " + str.tostring(xp, format.mintick))
+            if ftLog
+                log.info("FILL,{0},exit,{1},{2},{3},{4}", i + 1, sd == 1 ? "Long" : "Short", s, str.tostring(xp, format.mintick), c)
+            ftAdd(str.tostring(i + 1) + "|" + c + "|" + s + "|" + str.tostring(xp, format.mintick) + "|" + strategy.closedtrades.entry_id(i))
+        ftDone := strategy.closedtrades
+    // 2) a position opened on this bar and still open
+    if strategy.opentrades > 0
+        int j = strategy.opentrades - 1
+        int eb = strategy.opentrades.entry_bar_index(j)
+        string eid = strategy.opentrades.entry_id(j) + "@" + str.tostring(eb)
+        if eb == bar_index and eid != ftEId
+            int sd = int(math.sign(strategy.opentrades.size(j)))
+            ftEK := ftEntry(strategy.closedtrades + j + 1, sd, strategy.opentrades.entry_price(j), strategy.opentrades.entry_id(j), lastK)
+            ftEntryPlot := ftHHMM(ftEK)
+            ftEId := eid
+            // best price from the entry minute to this bar's end (for a later trailing exit)
+            float ftbH = na
+            float ftbL = na
+            int n = array.size(ftT)
+            if ftEK >= 0 and ftEK < n
+                for m = ftEK to n - 1
+                    ftbH := na(ftbH) ? array.get(ftH, m) + ftD : math.max(ftbH, array.get(ftH, m) + ftD)
+                    ftbL := na(ftbL) ? array.get(ftL, m) + ftD : math.min(ftbL, array.get(ftL, m) + ftD)
+            ftHi := na(ftbH) ? high : ftbH
+            ftLo := na(ftbL) ? low : ftbL
+        else if eb != bar_index
+            ftHi := na(ftHi) ? high : math.max(ftHi, high)
+            ftLo := na(ftLo) ? low : math.min(ftLo, low)
+    else
+        ftHi := na
+        ftLo := na
+
+plot(ftEntryPlot, "Entry fill HHMM (1m)", display = display.data_window)
+plot(ftExitPlot, "Exit fill HHMM (1m)", display = display.data_window)
+
+if ftRows > 0 and barstate.islast
+    var table ftT2 = table.new(position.bottom_right, 5, 41, bgcolor = color.new(color.black, 15), border_width = 1)
+    table.clear(ftT2, 0, 0, 4, 40)
+    string[] hd = array.from("Trade", "Fill", "1m time", "Price", "Order")
+    for c = 0 to 4
+        table.cell(ftT2, c, 0, array.get(hd, c), text_color = color.yellow, text_size = size.small)
+    int n = array.size(ftTab)
+    int r = 1
+    for i = math.max(0, n - ftRows) to math.max(0, n - 1)
+        if i >= n
+            break
+        string[] p = str.split(array.get(ftTab, i), "|")
+        for c = 0 to 4
+            table.cell(ftT2, c, r, array.get(p, c), text_color = color.white, text_size = size.small)
+        r += 1

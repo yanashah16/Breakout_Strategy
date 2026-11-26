@@ -1,0 +1,178 @@
+// ============================================================================ real 1-minute fill times
+// TradingView's "List of trades" prints the CHART candle's open time for every fill, even with Bar Magnifier
+// (a 13:51 fill on a 5m chart shows as 13:50). The orders still fill inside the candle at the intrabar price.
+// This block finds the 1-minute candle each fill happened in - the same minute as entry_time_1m / exit_time_1m
+// in the Python backtest's trades CSV - and shows it: a label at each fill, a table of the last fills, two
+// Data Window values (entry / exit HHMM, also in "Export chart data") and one Pine Logs line per fill.
+// It only reads the strategy's own trades: it never changes an order, so the trades are the same with it on or off.
+//   entry          : first 1m candle of the fill bar that reaches the entry price (stop order / market at the open)
+//   target / stop  : first 1m candle (after the entry minute, on the entry bar) that reaches the exit price;
+//                    these levels are set at a candle close, so they cannot move inside the fill bar
+//   trailing stop  : first 1m candle that reaches the exit price AFTER the trade's best price was made
+//                    (the trail is only at that level from then on); "~" = could not be pinned, first touch shown
+//   time exit      : market order, fills at the open = first 1m candle of the bar
+// "n/a" = no 1-minute data for that candle (lower-timeframe history on TradingView is shorter than the chart's).
+GFT = "Real fill times (1-minute)"
+ftOn   = input.bool(true, "Label each fill with its real 1-minute time", group = GFT)
+ftTz   = input.string("America/New_York", "Time zone (Python backtest = America/New_York)", group = GFT)
+ftRows = input.int(12, "Table: last N fills (0 = no table)", minval = 0, maxval = 40, group = GFT)
+ftLog  = input.bool(true, "Write every fill to Pine Logs (copy / compare with Python)", group = GFT)
+
+[ftT, ftH, ftL, ftC] = request.security_lower_tf(syminfo.tickerid, "1", [time, high, low, close])
+
+// back-adjusted chart vs intrabars: same candle closes -> offset 0; otherwise shift the intrabars onto the chart
+float ftD   = array.size(ftC) > 0 ? close - array.get(ftC, array.size(ftC) - 1) : 0.0
+float ftEps = syminfo.mintick * 0.5
+
+// first 1m candle from index `from` that reaches px: going up (high >= px) or going down (low <= px); -1 = none
+ftFirst(int from, float px, bool up) =>
+    int k = -1
+    int n = array.size(ftT)
+    if from < n
+        for j = math.max(from, 0) to n - 1
+            if up ? array.get(ftH, j) + ftD >= px - ftEps : array.get(ftL, j) + ftD <= px + ftEps
+                k := j
+                break
+    k
+
+// trailing stop of side sd at px: first 1m candle reaching px once the best price `peak` is in (prior = best before this bar)
+ftTrail(int from, float px, int sd, float peak, float prior) =>
+    int k = -1
+    int n = array.size(ftT)
+    float run = prior
+    if from < n
+        for j = math.max(from, 0) to n - 1
+            float hj = array.get(ftH, j) + ftD
+            float lj = array.get(ftL, j) + ftD
+            run := sd == 1 ? (na(run) ? hj : math.max(run, hj)) : (na(run) ? lj : math.min(run, lj))
+            if sd * (run - peak) >= -ftEps and (sd == 1 ? lj <= px + ftEps : hj >= px - ftEps)
+                k := j
+                break
+    k
+
+ftStamp(int k) =>
+    k >= 0 and k < array.size(ftT) ? str.format_time(array.get(ftT, k), "yyyy-MM-dd HH:mm", ftTz) : "n/a"
+
+ftClock(int k) =>
+    k >= 0 and k < array.size(ftT) ? str.format_time(array.get(ftT, k), "HH:mm", ftTz) : "n/a"
+
+ftHHMM(int k) =>
+    k >= 0 and k < array.size(ftT) ? float(str.tonumber(str.format_time(array.get(ftT, k), "HHmm", ftTz))) : na
+
+var int   ftDone  = 0                 // closed trades already stamped
+var float ftHi    = na                // best high / low since the open position's entry (trailing exits)
+var float ftLo    = na
+var int   ftEK    = -1                // entry minute of the open position (on its entry bar)
+var string ftEId  = ""                // entry id + bar of the last stamped entry (legs share one entry)
+var array<string> ftTab = array.new<string>()
+float ftEntryPlot = na
+float ftExitPlot  = na
+
+ftAdd(string row) =>
+    array.push(ftTab, row)
+    if array.size(ftTab) > 40
+        array.shift(ftTab)
+
+// one entry (trade number no, side sd, price ep, id): returns its 1m index
+ftEntry(int no, int sd, float ep, string id, int from) =>
+    int k = ftFirst(from, ep, sd == 1)
+    string s = ftStamp(k)
+    if ftOn
+        label.new(bar_index, sd == 1 ? low : high, (sd == 1 ? "L in " : "S in ") + ftClock(k),
+                  color = color.new(sd == 1 ? color.teal : color.red, 20), textcolor = color.white,
+                  style = sd == 1 ? label.style_label_up : label.style_label_down, size = size.tiny,
+                  tooltip = "Trade " + str.tostring(no) + " entry " + id + "\n1m fill: " + s + "\nprice " + str.tostring(ep, format.mintick))
+    if ftLog
+        log.info("FILL,{0},entry,{1},{2},{3},{4}", no, sd == 1 ? "Long" : "Short", s, str.tostring(ep, format.mintick), id)
+    ftAdd(str.tostring(no) + "|" + (sd == 1 ? "Long in" : "Short in") + "|" + s + "|" + str.tostring(ep, format.mintick) + "|" + id)
+    k
+
+if true
+    int lastK = 0                     // fills of one bar are stamped in time order
+    // 1) trades closed on this bar (each exit leg is its own closed trade)
+    if strategy.closedtrades > ftDone
+        for i = ftDone to strategy.closedtrades - 1
+            int   sd  = int(math.sign(strategy.closedtrades.size(i)))
+            float ep  = strategy.closedtrades.entry_price(i)
+            int   eb  = strategy.closedtrades.entry_bar_index(i)
+            string eid = strategy.closedtrades.entry_id(i) + "@" + str.tostring(eb)
+            int from = 0
+            if eb == bar_index
+                if eid != ftEId
+                    ftEK := ftEntry(i + 1, sd, ep, strategy.closedtrades.entry_id(i), lastK)
+                    ftEntryPlot := ftHHMM(ftEK)
+                    ftEId := eid
+                from := math.max(ftEK, 0)
+            float xp = strategy.closedtrades.exit_price(i)
+            string c = strategy.closedtrades.exit_comment(i)
+            int k = -1
+            bool approx = false
+            if str.contains(c, "Time")
+                k := 0
+            else if str.contains(c, "rail")
+                float q = math.abs(strategy.closedtrades.size(i)) * syminfo.pointvalue
+                float peak = ep + sd * strategy.closedtrades.max_runup(i) / q
+                k := ftTrail(from, xp, sd, peak, eb == bar_index ? na : (sd == 1 ? ftHi : ftLo))
+                if k < 0
+                    k := ftFirst(from, xp, sd == -1)
+                    approx := true
+            else
+                bool tgt = str.startswith(c, "TP") or c == "T1" or c == "T2"
+                k := ftFirst(from, xp, tgt ? sd == 1 : sd == -1)
+            lastK := math.max(lastK, k)
+            string s = ftStamp(k) + (approx ? " ~" : "")
+            ftExitPlot := ftHHMM(k)
+            if ftOn
+                label.new(bar_index, sd == 1 ? high : low, c + " " + ftClock(k) + (approx ? "~" : ""),
+                          color = color.new(color.gray, 20), textcolor = color.white,
+                          style = sd == 1 ? label.style_label_down : label.style_label_up, size = size.tiny,
+                          tooltip = "Trade " + str.tostring(i + 1) + " exit " + c + "\n1m fill: " + s + "\nprice " + str.tostring(xp, format.mintick))
+            if ftLog
+                log.info("FILL,{0},exit,{1},{2},{3},{4}", i + 1, sd == 1 ? "Long" : "Short", s, str.tostring(xp, format.mintick), c)
+            ftAdd(str.tostring(i + 1) + "|" + c + "|" + s + "|" + str.tostring(xp, format.mintick) + "|" + strategy.closedtrades.entry_id(i))
+        ftDone := strategy.closedtrades
+    // 2) a position opened on this bar and still open
+    if strategy.opentrades > 0
+        int j = strategy.opentrades - 1
+        int eb = strategy.opentrades.entry_bar_index(j)
+        string eid = strategy.opentrades.entry_id(j) + "@" + str.tostring(eb)
+        if eb == bar_index and eid != ftEId
+            int sd = int(math.sign(strategy.opentrades.size(j)))
+            ftEK := ftEntry(strategy.closedtrades + j + 1, sd, strategy.opentrades.entry_price(j), strategy.opentrades.entry_id(j), lastK)
+            ftEntryPlot := ftHHMM(ftEK)
+            ftEId := eid
+            // best price from the entry minute to this bar's end (for a later trailing exit)
+            float ftbH = na
+            float ftbL = na
+            int n = array.size(ftT)
+            if ftEK >= 0 and ftEK < n
+                for m = ftEK to n - 1
+                    ftbH := na(ftbH) ? array.get(ftH, m) + ftD : math.max(ftbH, array.get(ftH, m) + ftD)
+                    ftbL := na(ftbL) ? array.get(ftL, m) + ftD : math.min(ftbL, array.get(ftL, m) + ftD)
+            ftHi := na(ftbH) ? high : ftbH
+            ftLo := na(ftbL) ? low : ftbL
+        else if eb != bar_index
+            ftHi := na(ftHi) ? high : math.max(ftHi, high)
+            ftLo := na(ftLo) ? low : math.min(ftLo, low)
+    else
+        ftHi := na
+        ftLo := na
+
+plot(ftEntryPlot, "Entry fill HHMM (1m)", display = display.data_window)
+plot(ftExitPlot, "Exit fill HHMM (1m)", display = display.data_window)
+
+if ftRows > 0 and barstate.islast
+    var table ftT2 = table.new(position.bottom_right, 5, 41, bgcolor = color.new(color.black, 15), border_width = 1)
+    table.clear(ftT2, 0, 0, 4, 40)
+    string[] hd = array.from("Trade", "Fill", "1m time", "Price", "Order")
+    for c = 0 to 4
+        table.cell(ftT2, c, 0, array.get(hd, c), text_color = color.yellow, text_size = size.small)
+    int n = array.size(ftTab)
+    int r = 1
+    for i = math.max(0, n - ftRows) to math.max(0, n - 1)
+        if i >= n
+            break
+        string[] p = str.split(array.get(ftTab, i), "|")
+        for c = 0 to 4
+            table.cell(ftT2, c, r, array.get(p, c), text_color = color.white, text_size = size.small)
+        r += 1

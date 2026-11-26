@@ -1,0 +1,356 @@
+//@version=6
+// Nasdaq Classic Flag - NQ_v5 (NQ1! 5m chart). LIVE. Defaults = patterns/best_versions/NQ_v5.yaml.
+// 0 slippage: 463 trades, net $500,860, max DD $19,111, net/DD 26.21 (required 23.5 for 463 trades), PF 2.39, win 39.7%, avg +0.685 R.
+// 1 tick slippage: 461 trades, net $499,479, net/DD 25.99, avg +0.669 R.
+// LIVE version = same trades as the Pattern Desk algo (Python engine, 1-minute data). Chart: NQ1! 5m, back-adjusted.
+//   - use_bar_magnifier = true: stop entries, stops and targets fill on 1-minute intrabars (needs a plan with Bar Magnifier).
+//   - higher-timeframe filters (fast EMA slope, Supertrend, EMA trend, slow slope, HTF ADX) read CLOSED HTF candles only
+//     (htfClosed), so realtime = history = Python: a signal never appears / disappears while the HTF candle is forming.
+//   - the runner trail is strategy.exit trail_price (TP1) / trail_offset, so it moves inside the 5m bar like Python
+//     (Python moves it every minute). Exits are sent on the entry bar and again only when the runner stop changes.
+//   - a long and a short stop order can both be waiting (one OCA group: the first fill cancels the other), like Python.
+//   - a new entry is detected from the entry bar of the newest trade (counting trades also fired on TP1).
+//   - a bar closing at 17:00 New York is followed by the 18:00 reopen: the next-bar checks use 18:00 there.
+//   To line TradingView up with a running algo: set "Trade from" to the moment the algo was switched on and the
+//   leg contracts to the Target / Runner boxes of the Strategies page (otherwise an older back-test trade can
+//   still be open on the chart and block the algo's next trade here).
+// Pole + flag continuation, both directions (short = mirror of long):
+//   pole: top = highest high of the last "Flag max bars" bars; base = lowest low of the "Pole max bars" bars before
+//         the top; pole height >= x ATR (+ optional: pole takes >= N bars, x ATR covered within N bars, >= x daily ATR).
+//   flag: >= "Flag min bars" after the top, no new high above the top, retrace / height / drift limits.
+//   filters are checked at the signal bar close; higher-timeframe values come from request.security (last completed candle).
+//   entry: buy stop at flag high + 1 tick, valid for the next bar only (re-placed every bar while the flag holds);
+//          one trade per pole, one position at a time, optional max entries per session (18:00-18:00 New York),
+//          no entries on bars opening 16:45-18:00 New York.
+//   stop: flag low - x ATR. Leg 1 exits at TP1; leg 2 (runner) trails x R behind the best price once TP1 is reached
+//         (optional: runner stop to entry at TP1, fixed TP2).
+
+strategy("Nasdaq Classic Flag", overlay = true, max_bars_back = 500, use_bar_magnifier = true,
+         initial_capital = 100000, default_qty_type = strategy.fixed, default_qty_value = 1,
+         commission_type = strategy.commission.cash_per_contract, commission_value = 2.5,
+         margin_long = 0, margin_short = 0,
+         process_orders_on_close = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+
+G0 = "General"
+startDate = input.time(timestamp("01 Nov 2016 00:00 -0500"), "Trade from", group = G0)
+rthStart  = input.int(930, "RTH from HHMM (New York)", group = G0)
+rthEnd    = input.int(1600, "RTH to HHMM (New York)", group = G0)
+
+G1 = "1) Pole + 2) Flag"
+atrLen      = input.int(14, "ATR length", minval = 1, group = G1)
+poleBars    = input.int(8, "Pole max bars", minval = 1, group = G1)
+poleAtr     = input.float(2.5, "Pole height >= x ATR", step = 0.1, group = G1)
+poleMinBars = input.int(0, "Pole takes >= N bars (0 = off)", minval = 0, group = G1)
+poleFast    = input.int(0, "Fast pole: x ATR covered within N bars into the top (0 = off)", minval = 0, group = G1)
+flagMin     = input.int(3, "Flag min bars", minval = 1, group = G1)
+flagMax     = input.int(15, "Flag max bars", minval = 1, group = G1)
+maxRet      = input.float(0.6, "Flag retrace <= x of the pole", step = 0.05, group = G1)
+flagMaxPct  = input.float(0.6, "Flag height <= x of the pole", step = 0.05, group = G1)
+flagSlope   = input.float(0.35, "Flag last close <= first flag close + x ATR", step = 0.05, group = G1)
+
+G2 = "3) Filters (0 / off = filter off)"
+adxMin    = input.float(35.0, "Chart ADX(14) >= (0 = off; ETH: see 3b)", minval = 0, group = G2)
+adxMax    = input.float(0.0, "Chart ADX(14) <= (0 = off)", minval = 0, group = G2)
+fastTf    = input.timeframe("15", "Fast TF", group = G2)
+fastLen   = input.int(50, "  EMA length", minval = 1, group = G2)
+fastBars  = input.int(3, "  Slope over N candles", minval = 1, group = G2)
+fastSlope = input.float(0.35, "  EMA moved >= x ATR of that TF in the trade direction (0 = off)", minval = 0, step = 0.05, group = G2)
+useSt     = input.bool(true, "Supertrend filter (red blocks longs, green blocks shorts)", group = G2)
+stTf      = input.timeframe("120", "  Supertrend TF", group = G2)
+stAtr     = input.int(8, "  ATR length", minval = 1, group = G2)
+stMult    = input.float(2.5, "  Factor", step = 0.5, group = G2)
+trendTf   = input.timeframe("60", "Big trend TF (EMA direction + EMA slope filters)", group = G2)
+trendLen  = input.int(0, "  EMA direction (0 = off): long only if close > EMA and EMA rising", minval = 0, group = G2)
+trendBars = input.int(3, "  EMA rising / slope vs N candles ago", minval = 1, group = G2)
+rthSlope  = input.float(0.0, "  EMA slope >= x ATR of that TF (0 = off; EMA 50 if direction is off; ETH: see 3b)", minval = 0, step = 0.05, group = G2)
+htfAdxTf  = input.timeframe("60", "Big-TF ADX(14): TF", group = G2)
+htfAdxMin = input.float(0.0, "  ADX of that TF >= (0 = off)", minval = 0, group = G2)
+htfAdxMax = input.float(0.0, "  ADX of that TF <= (0 = off)", minval = 0, group = G2)
+volMax    = input.float(0.0, "Signal candle volume <= x times its last-20 average (0 = off)", minval = 0, step = 0.25, group = G2)
+pbVolMax  = input.float(0.0, "Flag avg volume <= x times pole avg volume (0 = off)", minval = 0, step = 0.05, group = G2)
+minRisk   = input.float(0.0, "Skip if the stop is < x ATR away (0 = off)", minval = 0, step = 0.05, group = G2)
+poleDatr  = input.float(0.0, "Pole >= x daily ATR (0 = off; ETH: see 3b)", minval = 0, step = 0.05, group = G2)
+G2E = "3b) Night signals (signal candle outside RTH) + per-session limit"
+ethAdx    = input.float(0.0, "ETH: chart ADX >= (-1 = same as RTH, 0 = off)", minval = -1, group = G2E)
+ethSlope  = input.float(0.6, "ETH: big-TF EMA slope >= x ATR (-1 = same as RTH, 0 = off)", minval = -1, step = 0.05, group = G2E)
+ethDatr   = input.float(-1.0, "ETH: pole >= x daily ATR (-1 = same as RTH, 0 = off)", minval = -1, step = 0.05, group = G2E)
+maxDay    = input.int(0, "Max entries per session 18:00-18:00 NY (0 = no limit)", minval = 0, group = G2E)
+
+G3 = "4) Exits"
+slAtr  = input.float(0.25, "Stop beyond the flag by x ATR", step = 0.05, group = G3)
+tpR    = input.float(4.0, "TP1 in R (RTH entries)", step = 0.25, group = G3)
+ethTpR = input.float(1.5, "TP1 in R for entry candles outside RTH (0 = same)", minval = 0, step = 0.25, group = G3)
+qty1   = input.int(1, "Leg 1 contracts (TP1)", minval = 0, group = G3)
+qty2   = input.int(1, "Leg 2 contracts (runner)", minval = 0, group = G3)
+trailR = input.float(3.0, "Runner trails x R behind the best price (starts at TP1)", step = 0.25, group = G3)
+beTp1  = input.bool(false, "Runner stop to entry once TP1 is reached", group = G3)
+tp2R   = input.float(0.0, "Runner fixed target TP2 in R (0 = off)", minval = 0, step = 0.5, group = G3)
+
+G4 = "Display"
+showPat = input.bool(true, "Draw poles + flags", group = G4)
+
+a    = ta.atr(atrLen)
+tick = syminfo.mintick
+nyMin(int t) => hour(t, "America/New_York") * 60 + minute(t, "America/New_York")
+hm(int x) => math.floor(x / 100) * 60 + x % 100
+isRth(int t) =>                                            // RTH = bar opens rthStart-rthEnd New York
+    m = nyMin(t)
+    s = hm(rthStart)
+    e = hm(rthEnd)
+    s <= e ? (m >= s and m < e) : (m >= s or m < e)
+sessId(int t) =>                                           // CME session: 18:00 New York starts the next day
+    int u = t + 6 * 3600000
+    year(u, "America/New_York") * 10000 + month(u, "America/New_York") * 100 + dayofmonth(u, "America/New_York")
+okBar(int t) =>                                            // no entries on bars opening 16:45-18:00 New York
+    m = nyMin(t)
+    not (m >= 16 * 60 + 45 and m < 18 * 60)
+
+// returns [stop-entry level, flag extreme (stop side), pole top bar, pole base bar, pole height]
+flagSignal(int sd) =>
+    float lvl = na
+    float stp = na
+    int anc = -1
+    int pb = -1
+    float pole = na
+    if bar_index > flagMax + poleBars + 1 and a > 0
+        int po = flagMax                                   // pole top = extreme of the last flagMax bars
+        for k = flagMax to 0
+            if sd == 1 ? high[k] >= high[po] : low[k] <= low[po]
+                po := k
+        if po >= flagMin
+            float top = sd == 1 ? high[po] : low[po]
+            int bo = po + poleBars                         // pole base = opposite extreme of the poleBars bars before the top
+            float ex = sd == 1 ? low[bo] : high[bo]
+            for k = po + poleBars to po
+                if sd == 1 ? low[k] < ex : high[k] > ex
+                    ex := sd == 1 ? low[k] : high[k]
+                    bo := k
+            float ph = sd == 1 ? top - ex : ex - top
+            bool fastOk = poleFast <= 0                    // fast pole: poleAtr x ATR covered within poleFast bars into the top
+            if not fastOk
+                float e2 = sd == 1 ? low[po] : high[po]
+                for k = 1 to poleFast
+                    e2 := sd == 1 ? math.min(e2, low[po + k]) : math.max(e2, high[po + k])
+                    if (sd == 1 ? top - e2 : e2 - top) >= poleAtr * a[po]
+                        fastOk := true
+                        break
+            if ph >= poleAtr * a[po] and bo - po >= poleMinBars and fastOk
+                float fh = high[po - 1]                    // flag = bars after the top up to this bar
+                float fl = low[po - 1]
+                for k = po - 1 to 0
+                    fh := math.max(fh, high[k])
+                    fl := math.min(fl, low[k])
+                bool okf = sd == 1 ? (top - fl <= maxRet * ph and fh - fl <= flagMaxPct * ph and fh < top and close <= close[po - 1] + flagSlope * a) : (fh - top <= maxRet * ph and fh - fl <= flagMaxPct * ph and fl > top and close >= close[po - 1] - flagSlope * a)
+                if okf
+                    lvl  := sd == 1 ? fh + tick : fl - tick
+                    stp  := sd == 1 ? fl : fh
+                    anc  := bar_index - po
+                    pb   := bar_index - bo
+                    pole := ph
+    [lvl, stp, anc, pb, pole]
+
+[diP, diM, adxv] = ta.dmi(14, 14)
+f_slope(int n, int b) => (ta.ema(close, n) - ta.ema(close, n)[b]) / ta.atr(14)
+f_st() =>
+    [s, d] = ta.supertrend(stMult, stAtr)
+    d < 0 ? 1 : d > 0 ? -1 : 0
+f_trend() =>
+    float e = ta.ema(close, math.max(trendLen, 1))
+    bool up = close > e and e > e[trendBars]
+    bool dn = close < e and e < e[trendBars]
+    up ? 1 : dn ? -1 : 0
+f_adx() =>
+    [p_, m_, x_] = ta.dmi(14, 14)
+    x_
+// Higher-timeframe values from CLOSED candles only (no repaint, same as Python):
+//   cur  = the HTF candle this chart bar belongs to (lookahead off). Used only on the chart bar that closes
+//          that candle: at that moment the candle is complete, in history and in realtime alike.
+//   prev = the last fully closed HTF candle before it ([1] + lookahead on). Used on every other chart bar.
+// A forming HTF candle is never read, so live values equal the backtest values bar for bar.
+htfClosed(string tf, float cur, float prev) =>
+    time_close == time_close(tf) ? cur : prev
+
+fastS    = htfClosed(fastTf, request.security(syminfo.tickerid, fastTf, f_slope(fastLen, fastBars)),
+                     request.security(syminfo.tickerid, fastTf, f_slope(fastLen, fastBars)[1], lookahead = barmerge.lookahead_on))
+stDir    = nz(htfClosed(stTf, request.security(syminfo.tickerid, stTf, f_st()),
+                     request.security(syminfo.tickerid, stTf, f_st()[1], lookahead = barmerge.lookahead_on)), 0)
+trendRaw = nz(htfClosed(trendTf, request.security(syminfo.tickerid, trendTf, f_trend()),
+                     request.security(syminfo.tickerid, trendTf, f_trend()[1], lookahead = barmerge.lookahead_on)), 0)
+trendDir = trendLen > 0 ? trendRaw : 2
+slowS    = htfClosed(trendTf, request.security(syminfo.tickerid, trendTf, f_slope(trendLen > 0 ? trendLen : 50, trendBars)),
+                     request.security(syminfo.tickerid, trendTf, f_slope(trendLen > 0 ? trendLen : 50, trendBars)[1], lookahead = barmerge.lookahead_on))
+htfAdx   = htfClosed(htfAdxTf, request.security(syminfo.tickerid, htfAdxTf, f_adx()),
+                     request.security(syminfo.tickerid, htfAdxTf, f_adx()[1], lookahead = barmerge.lookahead_on))
+dAtr     = request.security(syminfo.tickerid, "D", ta.sma(ta.tr(true), 14)[1], lookahead = barmerge.lookahead_on)
+rvol     = volume / ta.sma(volume, 20)[1]                  // signal candle volume vs the 20 bars before it
+// flag avg volume (pole top+1 .. this bar) / pole avg volume (base .. top)
+pbVol(int anc, int pb) =>
+    int po = bar_index - anc
+    int bo = bar_index - pb
+    float fv = 0.0
+    float iv = 0.0
+    for k = po - 1 to 0
+        fv += volume[k]
+    for k = bo to po
+        iv += volume[k]
+    fv := fv / math.max(po, 1)
+    iv := iv / (bo - po + 1)
+    iv > 0 ? fv / iv : na
+// all filters at the signal bar close; RTH / ETH by the signal candle's open time
+passes(int sd, int anc, int pb, float lvl, float stp, float pole) =>
+    bool rth = isRth(time)
+    float am = rth or ethAdx < 0 ? adxMin : ethAdx
+    float sm = rth or ethSlope < 0 ? rthSlope : ethSlope
+    float dm = rth or ethDatr < 0 ? poleDatr : ethDatr
+    bool ok = am <= 0 or adxv >= am
+    ok := ok and (adxMax <= 0 or adxv <= adxMax)
+    ok := ok and (dm <= 0 or (not na(dAtr) and pole >= dm * dAtr))
+    ok := ok and (fastSlope <= 0 or (not na(fastS) and sd * fastS >= fastSlope))
+    ok := ok and (sm <= 0 or (not na(slowS) and sd * slowS >= sm))
+    ok := ok and (minRisk <= 0 or sd * (lvl - stp) / a + slAtr >= minRisk)
+    ok := ok and (trendDir == 2 or trendDir == sd)        // big-TF EMA direction (0 = neither side)
+    ok := ok and (not useSt or stDir != -sd)
+    ok := ok and (htfAdxMin <= 0 or (not na(htfAdx) and htfAdx >= htfAdxMin))
+    ok := ok and (htfAdxMax <= 0 or (not na(htfAdx) and htfAdx <= htfAdxMax))
+    ok := ok and (volMax <= 0 or (not na(rvol) and rvol <= volMax))
+    if ok and pbVolMax > 0
+        float pv = pbVol(anc, pb)
+        ok := not na(pv) and pv <= pbVolMax
+    ok
+
+[rawL, stL, ancL, pbL, poleL] = flagSignal(1)
+[rawS, stS, ancS, pbS, poleS] = flagSignal(-1)
+lvL = not na(rawL) and passes(1, ancL, pbL, rawL, stL, poleL) ? rawL : na
+lvS = not na(rawS) and passes(-1, ancS, pbS, rawS, stS, poleS) ? rawS : na
+
+// ----------------------------------------------------------------------------- trading
+var int   lastL = -2                 // one trade per pole and side
+var int   lastS = -2
+var int   pendLA = -2                // pole of the pending stop order
+var int   pendSA = -2
+var float pendLStop = na
+var float pendSStop = na
+var float posStop = na               // initial stop
+var float posTgt = na                // TP1
+var float posEntry = na
+var float posRisk = na               // 1 R = entry - stop
+var float runStop = na               // runner stop
+var float best = na                  // best price since the entry
+var bool  armed = false              // TP1 level reached
+var int   posSide = 0
+var int   curSess = -1               // session of the last entry
+var int   dayCnt = 0                 // entries in that session
+
+// runner: trailing starts when price reaches TP1 (t1) and stays trailR x R behind the best price;
+// the fixed stop rs keeps working, whichever is hit first fills (= the higher of the two for a long)
+placeExits(int sd, float s, float t1, float rs, float t2, float risk) =>
+    string id = sd == 1 ? "L" : "S"
+    if qty1 > 0
+        strategy.exit(id + "1", id, qty = qty1, stop = s, limit = t1, comment_loss = "Stop", comment_profit = "TP1")
+    if qty2 > 0
+        if trailR > 0
+            strategy.exit(id + "2", id, qty = qty2, stop = rs, limit = t2, trail_price = t1,
+                          trail_offset = math.max(1, math.round(trailR * risk / tick)),
+                          comment_loss = rs == s ? "Stop" : "BE", comment_profit = "TP2", comment_trailing = "Trail")
+        else
+            strategy.exit(id + "2", id, qty = qty2, stop = rs, limit = t2, comment_loss = rs == s ? "Stop" : "BE", comment_profit = "TP2")
+
+// new entry = the newest trade was entered on this bar (TradingView books each leg exit as a closed trade,
+// so counting trades also fired on TP1 / the exit bar: it reset the trail state and spoiled the session count)
+int lastEntryBar = strategy.opentrades > 0 ? strategy.opentrades.entry_bar_index(strategy.opentrades - 1) :
+     strategy.closedtrades > 0 ? strategy.closedtrades.entry_bar_index(strategy.closedtrades - 1) : -1
+newEntry = lastEntryBar == bar_index
+
+// stop entry filled on this bar: mark the pole as traded, count the entry, set stop / TP1 from the fill price
+if newEntry
+    int sd = strategy.opentrades > 0 ? int(math.sign(strategy.opentrades.size(strategy.opentrades - 1))) : int(math.sign(strategy.closedtrades.size(strategy.closedtrades - 1)))
+    float ep = strategy.opentrades > 0 ? strategy.opentrades.entry_price(strategy.opentrades - 1) : strategy.closedtrades.entry_price(strategy.closedtrades - 1)
+    if sd == 1
+        lastL := pendLA
+    else
+        lastS := pendSA
+    posSide  := sd
+    posEntry := ep
+    posStop  := sd == 1 ? pendLStop : pendSStop
+    posRisk  := (ep - posStop) * sd
+    float tp1 = ethTpR > 0 and not isRth(time) ? ethTpR : tpR      // entry candle outside RTH -> night TP1
+    posTgt   := ep + sd * tp1 * posRisk
+    int ss = sessId(time)
+    if ss != curSess
+        curSess := ss
+        dayCnt := 0
+    dayCnt += 1
+    runStop  := posStop
+    best     := sd == 1 ? high : low
+    armed    := false
+
+// in a position: the trail itself runs inside strategy.exit; exits are re-sent on the entry bar
+// (TP1 / trail distance from the real fill price) and when BE after TP1 moves the runner stop
+if strategy.position_size != 0
+    strategy.cancel("L")
+    strategy.cancel("S")
+    best := posSide == 1 ? math.max(best, high) : math.min(best, low)
+    if posSide == 1 ? best >= posTgt : best <= posTgt
+        armed := true
+    float rs = armed and beTp1 ? (posSide == 1 ? math.max(posStop, posEntry) : math.min(posStop, posEntry)) : posStop
+    if newEntry or rs != runStop
+        runStop := rs
+        placeExits(posSide, posStop, posTgt, runStop, tp2R > 0 ? posEntry + posSide * tp2R * posRisk : na, posRisk)
+
+// flat: stop orders for the next bar only. Long and short can both wait (OCA: the first fill cancels the other),
+// like the Python engine (both plans armed, the first one the price reaches is traded)
+// next bar's open: a bar closing at 17:00 New York is followed by the 18:00 reopen (CME daily break),
+// so the rule "no entries on bars opening 16:45-18:00" is checked on 18:00 there, like Python
+int nextOpen = nyMin(time_close) == 17 * 60 ? time_close + 3600000 : time_close
+if strategy.position_size == 0
+    bool nextOk = okBar(nextOpen) and nextOpen >= startDate and (maxDay == 0 or sessId(nextOpen) != curSess or dayCnt < maxDay)
+    float tpN = ethTpR > 0 and not isRth(nextOpen) ? ethTpR : tpR
+    float sL = stL - slAtr * a
+    float sS = stS + slAtr * a
+    if nextOk and not na(lvL) and ancL != lastL and lvL > sL and qty1 + qty2 > 0
+        strategy.entry("L", strategy.long, qty = qty1 + qty2, stop = lvL, oca_name = "entry", oca_type = strategy.oca.cancel)
+        placeExits(1, sL, lvL + tpN * (lvL - sL), sL, tp2R > 0 ? lvL + tp2R * (lvL - sL) : na, lvL - sL)
+        pendLA := ancL
+        pendLStop := sL
+    else
+        strategy.cancel("L")
+    if nextOk and not na(lvS) and ancS != lastS and lvS < sS and qty1 + qty2 > 0
+        strategy.entry("S", strategy.short, qty = qty1 + qty2, stop = lvS, oca_name = "entry", oca_type = strategy.oca.cancel)
+        placeExits(-1, sS, lvS - tpN * (sS - lvS), sS, tp2R > 0 ? lvS - tp2R * (sS - lvS) : na, sS - lvS)
+        pendSA := ancS
+        pendSStop := sS
+    else
+        strategy.cancel("S")
+
+// ----------------------------------------------------------------------------- drawings
+plot(showPat ? lvL : na, "Long stop level", color.new(color.teal, 0), 2, plot.style_circles)
+plot(showPat ? lvS : na, "Short stop level", color.new(color.red, 0), 2, plot.style_circles)
+plot(strategy.position_size != 0 ? posTgt : na, "TP1", color.green, 1, plot.style_linebr)
+plot(strategy.position_size != 0 ? posStop : na, "Stop", color.red, 1, plot.style_linebr)
+plot(strategy.position_size != 0 and armed and trailR > 0 ? math.max(runStop * posSide, (best - posSide * trailR * posRisk) * posSide) * posSide : na, "Runner trail (approx., at bar close)", color.orange, 2, plot.style_linebr)
+
+var int drawnL = -2
+var int drawnS = -2
+var box boxL = na
+var box boxS = na
+if showPat
+    if not na(lvL)
+        if ancL != drawnL
+            line.new(pbL, low[bar_index - pbL], ancL, high[bar_index - ancL], color = color.purple, width = 3)
+            label.new(ancL, high[bar_index - ancL], "Bull flag", color = color.teal, textcolor = color.white, style = label.style_label_down, size = size.tiny)
+            boxL := box.new(ancL + 1, lvL - tick, bar_index, stL, border_color = color.purple, bgcolor = color.new(color.purple, 85))
+            drawnL := ancL
+        else
+            box.set_right(boxL, bar_index)
+            box.set_top(boxL, lvL - tick)
+            box.set_bottom(boxL, stL)
+    if not na(lvS)
+        if ancS != drawnS
+            line.new(pbS, high[bar_index - pbS], ancS, low[bar_index - ancS], color = color.purple, width = 3)
+            label.new(ancS, low[bar_index - ancS], "Bear flag", color = color.red, textcolor = color.white, style = label.style_label_up, size = size.tiny)
+            boxS := box.new(ancS + 1, stS, bar_index, lvS + tick, border_color = color.purple, bgcolor = color.new(color.purple, 85))
+            drawnS := ancS
+        else
+            box.set_right(boxS, bar_index)
+            box.set_top(boxS, stS)
+            box.set_bottom(boxS, lvS + tick)
