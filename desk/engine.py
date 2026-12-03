@@ -452,7 +452,11 @@ class Engine:
                     self.cycle()
             except Exception:
                 log.error("engine cycle failed:\n" + traceback.format_exc())
-            time.sleep(max(0.2, self.s.tick_seconds - (time.monotonic() - t0)))
+            self.last_cycle_wall = time.time()          # read by the heartbeat (desk/logsetup.py)
+            took = time.monotonic() - t0
+            if took > 30:
+                log.warning(f"engine cycle took {took:.0f} s (normally under {self.s.tick_seconds:g} s)")
+            time.sleep(max(0.2, self.s.tick_seconds - took))
 
     # ================================================================== one cycle
     def active(self) -> List[Deployment]:
@@ -464,6 +468,14 @@ class Engine:
         now = pd.Timestamp.now(tz="UTC")
         self._health()
         if not self.hub_state["ok"]:
+            return
+        if not self.hub_state.get("ibkr"):
+            # the hub runs but IBKR (TWS / Gateway) is not linked: every data / order call answers 503.
+            # Do not look up contracts, warm up or poll (2026-12-01: each contract lookup retried ~15 s
+            # inside this cycle = 7-minute cycles, a frozen heartbeat, false "IBKR does not know this
+            # contract" lines and warm-ups that failed with "only 19 days of history"). Just say which
+            # open positions are blind, and wait for the link.
+            self._ibkr_down()
             return
         if not self.registered:
             self.registered = self.hub.register()
@@ -494,6 +506,14 @@ class Engine:
         # ---- 4. broker check
         if time.monotonic() >= self._next_reconcile:
             self._reconcile(act)
+
+    def _ibkr_down(self):
+        """IBKR not linked: no price is fresh any more - forget them and flag open positions as blind."""
+        self.px.clear()
+        for d in self.active():
+            d.signal_px = None
+            d.trade_px = None
+            self._watch_blind(d, None)
 
     def _guard(self, d: Deployment, fn, *a):
         try:
@@ -631,8 +651,11 @@ class Engine:
         self.month_ids[key] = cid
         if cid:
             log.info(f"[{sym}] {mkts.label(sym, expiry)} is con_id {cid}")
-        else:
+        elif getattr(self.hub, "resolve_answered", True):
             log.warning(f"[{sym}] {mkts.label(sym, expiry)}: IBKR does not know this contract")
+        else:
+            self._month_tried.pop(key, None)       # IBKR was not reachable: ask again at once when it is
+            log.info(f"[{sym}] {mkts.label(sym, expiry)}: not looked up - {self.hub.last_error or 'hub busy'}")
         return cid
 
     # ------------------------------------------------------------------ monthly volume rule
@@ -765,6 +788,21 @@ class Engine:
                        + (f"; {at_ibkr} stop order(s) rest at IBKR." if at_ibkr else
                           " and NO stop order rests at IBKR. Check it in TWS."), "error")
 
+    REOPEN_GRACE = 90.0     # seconds after the 18:00 Globex reopen before live prices may trigger anything
+    MAX_SPREAD_TICKS = 10   # a bid/ask mid is used as the price only when the spread is at most this
+
+    def _mid(self, contract: dict, p: dict) -> Optional[float]:
+        """Mid of a sane quote, else None: a crossed or wide book (pre-open, thin night market) is no price."""
+        b, a = float(p.get("bid") or 0), float(p.get("ask") or 0)
+        if b <= 0 or a <= 0 or a < b:
+            return None
+        sym = str(contract.get("symbol") or "").upper()
+        tick = next((m.tick for m in mkts.all_markets().values()
+                     if m.broker_symbol.upper() == sym or m.symbol == sym), None)
+        if tick and a - b > self.MAX_SPREAD_TICKS * tick + 1e-9:
+            return None
+        return (b + a) / 2
+
     def _prices(self, act: List[Deployment], now: pd.Timestamp):
         want = {}
         today = now_ny().date()
@@ -798,14 +836,24 @@ class Engine:
                 continue
             v = p.get("last")
             if not v or v <= 0:
-                b, a = p.get("bid") or 0, p.get("ask") or 0
-                v = (b + a) / 2 if b > 0 and a > 0 else None
+                v = self._mid(want[cid], p)
             if v:
                 self.px[cid] = float(v)
             else:
                 self.px.pop(cid, None)
         self.px_time = time.monotonic()
+        since_open = mkts.secs_since_open(now_ny())
+        tradable = since_open is not None and since_open >= self.REOPEN_GRACE
         for d in act:
+            if not tradable:
+                # Globex halt (17:00-18:00 New York, weekend) or the first seconds after the reopen: the
+                # quotes are pre-open / indicative, not trades. 2026-12-01 17:55 and 18:00 the desk took
+                # stops on them that the market never traded (MNQ long, stop 27396, closed at 27487).
+                # The bars (as on TradingView) and the IBKR stop orders handle the reopen.
+                d.signal_px = None
+                d.trade_px = None
+                getattr(self, "_blind", {}).pop(d.id, None)
+                continue
             scid = (self.contracts.get(d.market.signal_symbol) or (None,))[0]
             sp = self.px.get(scid) if scid else None
             sig = sp - self.book_basis.get(d.market.signal_symbol, 0.0) if sp else None

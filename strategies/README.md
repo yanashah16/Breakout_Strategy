@@ -35,16 +35,13 @@ One YAML file = one strategy. Pattern Desk loads every `*.yaml` under this folde
 | `gold-mature-flag` | Gold Mature Flag | GC_v7 |
 | `gold-strong-trend-flag` | Gold Strong-Trend Flag | GC_v8 |
 | **Crude oil - flags** | | |
-| `crude-early-trend-flag` | Crude Early-Trend Flag | CL_v1 |
 | `crude-big-thrust-runner` | Crude Big-Thrust Runner | CL_v2 |
 | **Double top / bottom** | | |
-| `sp-double-measured` | S&P Double Top/Bottom | double_ES_mm |
 | `nq-double-measured` | Nasdaq Double Top/Bottom | double_NQ_mm |
 | `gold-double-measured` | Gold Double Top/Bottom | double_GC_mm |
 | `crude-double-measured` | Crude Double Top/Bottom | double_CL_mm |
 
 | **Lines** (`engine: lines`) | | |
-| `es-multi-touch-break` | S&P Multi-Touch Break | bt/multitouch/Multi_Touch_Break_ES_5m |
 | `nq-multi-touch-break` | Nasdaq Multi-Touch Break | bt/multitouch/Multi_Touch_Break_NQ_5m |
 | `nq-zone-bounce-reverse` | Nasdaq Zone Bounce Reverse | bt/multitouch/Zone_Line_Bounce_Reverse_NQ_5m |
 | `es-zone-retest-reverse` | S&P Zone Retest Reverse | bt/multitouch/Zone_Line_Retest_Reverse_ES_5m_v3 |

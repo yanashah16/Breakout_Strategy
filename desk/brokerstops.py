@@ -49,6 +49,7 @@ class BrokerStops:
         self.paused_until = 0.0                   # contract roll: no new stops until then
         self._polled = 0.0
         self._retry_at: Dict[str, float] = {}
+        self._lost: Dict[str, dict] = {}          # leg -> stop order the hub lost while IBKR lost the position
 
     # ------------------------------------------------------------------ settings
     def _secs(self, name: str, default: float) -> float:
@@ -65,7 +66,7 @@ class BrokerStops:
     def busy(self) -> bool:
         """A stop order is in a state the position count cannot rely on yet (just sent, being cancelled,
         or the desk's stop was hit and its fill is awaited)."""
-        return any(r["state"] != "working" or r.get("hit_at") for r in self.legs.values())
+        return bool(self._lost) or any(r["state"] != "working" or r.get("hit_at") for r in self.legs.values())
 
     # ------------------------------------------------------------------ persistence
     def to_dict(self) -> dict:
@@ -90,7 +91,7 @@ class BrokerStops:
     # ------------------------------------------------------------------ status
     def poll(self, force: bool = False):
         """Ask the hub about every stop order: book fills, drop the ones that ended."""
-        if not self.legs:
+        if not self.legs and not self._lost:
             return
         d, now = self.d, _now()
         from desk.deployment import _POLL_SECS             # (patched to 0 by the tests)
@@ -127,7 +128,19 @@ class BrokerStops:
             elif status in ("FILLED", "CANCELLED"):
                 del self.legs[leg]
                 changed = True
-                if status == "CANCELLED" and r["state"] != "cancel" and filled < int(r["qty"]):
+                if (status == "CANCELLED" and r["state"] != "cancel" and filled < int(r["qty"])
+                        and r.get("trade_id") == d.meta.get("trade_id") and d.trade is not None
+                        and self._missing_at_broker() > 0):
+                    # "cancelled" without being asked, and IBKR no longer holds the position: after a
+                    # TWS restart the hub cannot see a stop that FILLED before it (2026-12-02: NKD and MES
+                    # stops filled overnight, the hub said "Not found on IBKR after reconnect", the trades
+                    # were then closed by hand at P&L $0). Check again in a few seconds, then book it.
+                    self._lost[leg] = {"r": r, "at": now, "left": int(r["qty"]) - filled,
+                                       "why": st.get("error_msg") or "cancelled"}
+                    self._retry_at[leg] = now + 120.0      # no new stop for a position that may be gone
+                    log.warning(f"[{d.id}] stop order leg {leg} ended at IBKR ({st.get('error_msg')}) and "
+                                f"IBKR holds less than the desk - checking whether it filled")
+                elif status == "CANCELLED" and r["state"] != "cancel" and filled < int(r["qty"]):
                     # ended without being asked: rejected at placement, or cancelled in TWS
                     self._retry_at[leg] = now + self._secs("broker_stop_retry_seconds", 60.0)
                     self._tell(f"{d.id}: stop order for leg {leg} ended at IBKR "
@@ -142,9 +155,60 @@ class BrokerStops:
                 elif r["state"] == "cancel" and now - float(r.get("cancel_at") or 0) > _CANCEL_RESEND_SECS:
                     r["cancel_at"] = now
                     d.hub.cancel(r["key"])
+        changed = self._settle_lost(now) or changed
         if changed:
             d._finish_if_done()
             d.save()
+
+    LOST_CONFIRM_SECS = 10.0
+
+    def _missing_at_broker(self) -> int:
+        """Contracts the desk holds for this trade that IBKR does not (0 = all there, or cannot tell)."""
+        d = self.d
+        if not d.held or not d.pos_con_id:
+            return 0
+        pos = d.hub.positions(d.market.broker_symbol, account=d.trade_account)
+        if pos is None:
+            return 0                                       # cannot see the account: never guess
+        broker = 0
+        for p in pos:
+            if int(p.get("con_id") or 0) == int(d.pos_con_id):
+                a = [x for x in p.get("accounts") or [] if x.get("account") == d.trade_account]
+                broker = int(round(float(a[0]["qty"]))) if a else 0
+        side = 1 if d.held > 0 else -1
+        try:
+            others = int(d.others_held() or 0)
+        except Exception:  # noqa: BLE001
+            others = 0
+        mine = max(0, side * (broker - others))
+        return max(0, abs(d.held) - mine)
+
+    def _settle_lost(self, now: float) -> bool:
+        """Stop orders the hub lost (see poll): still missing at IBKR a few seconds later = they filled.
+        Booked at the stop price (the real fill price is in TWS); the operator is told to check it."""
+        d = self.d
+        if not self._lost:
+            return False
+        changed = False
+        for leg in sorted(self._lost):
+            x = self._lost[leg]
+            if now - x["at"] < self.LOST_CONFIRM_SECS:
+                continue
+            del self._lost[leg]
+            changed = True
+            r, missing = x["r"], self._missing_at_broker()
+            n = min(int(x["left"]), missing)
+            if n <= 0 or d.trade is None or r.get("trade_id") != d.meta.get("trade_id"):
+                self._retry_at[leg] = now + self._secs("broker_stop_retry_seconds", 60.0)
+                self._tell(f"{d.id}: stop order for leg {leg} ended at IBKR ({x['why']}) - the desk watches the "
+                           f"stop itself and places the order again", "error")
+                continue
+            self._book(leg, r, n, r.get("px"), None)
+            r["booked"] = int(r.get("booked") or 0) + n
+            self._tell(f"{d.id}: stop order leg {leg} ({r['action']} {n} @ {r.get('px')}) is gone from IBKR and "
+                       f"so is the position - booked as filled AT THE STOP PRICE. The real fill price is in TWS "
+                       f"(Trades / Executions); check it.", "warn")
+        return changed
 
     def _book(self, leg: str, r: dict, n: int, avg, when: Optional[str]):
         """n contracts of leg `leg` were closed by its broker stop."""
@@ -320,7 +384,7 @@ class BrokerStops:
                 self._cancel(leg, r, f"exit: {REASON.get(e['reason'], e['reason'])}")
             changed = True
         # a stop of another trade / contract still being cancelled could still fill as well
-        busy = busy or any(r.get("trade_id") != tid or int(r["con_id"]) != int(d.pos_con_id or 0)
+        busy = busy or bool(self._lost) or any(r.get("trade_id") != tid or int(r["con_id"]) != int(d.pos_con_id or 0)
                            for r in self.legs.values())
         if changed:
             d.save()

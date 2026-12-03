@@ -9,7 +9,7 @@
 #   Walk-forward check (choose on one half, test on the other): other tuned changes did NOT hold up; the ADX minimum raised PF
 #   in both halves for every 30m / 60m min from 14 to 22. Still in-sample overall.
 id: es-zone-retest-reverse
-name: S&P Zone Retest Reverse
+name: S&P Zone Retest Reverse 5m
 family: S&P 500
 signal: ES
 markets:

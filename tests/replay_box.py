@@ -79,7 +79,7 @@ def reference(logic, m1, start):
     qty = tg[B.QCOLS].to_numpy(float)
     mo, mh, ml, mc = (m1[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     st, T, E = B.simulate(c, bstart, ok, flat, mo, mh, ml, mc, B.bar_path(bstart, mh, ml, mc), *tables,
-                          *[a[0] for a in arrays], vr, iv[0], vmin[0], eok, er, ivl, ivr, FL, FS, *[a[0] for a in extra],
+                          *[a[0] for a in arrays], vr, iv[0], vmin[0], eok, er, ivl, ivr, FL, FS, B.realc(m1, c, bstart), *[a[0] for a in extra],
                           qty, 0.0, 0.0, float(cfg["costs"]["point_value"]), float(cfg["costs"]["tick"]), 0.0, True)
     rev_rows = {int(e[0]) for e in E if e[4] > 0}
     out = {}
@@ -88,7 +88,7 @@ def reference(logic, m1, start):
         er_ = int(r[0])
         rev = er_ in rev_rows
         key_t = mt.iloc[er_] if rev else bucket(mt.iloc[er_], tf)
-        k = (pd.Timestamp(key_t).value, int(r[2]))
+        k = (pd.Timestamp(key_t).value, int(r[2]), rev)     # rev: a reverse and a new breakout can share the minute
         tr = out.setdefault(k, {"t": key_t, "side": int(r[2]), "entry": float(r[3]), "rev": rev, "legs": {}})
         tr["legs"][int(r[7]) + 1] = (mt.iloc[int(r[1])], CODE[int(r[6])], float(r[4]))
     cfg["backtest"]["start"] = str(start.tz_convert("America/New_York").date())
@@ -158,7 +158,7 @@ def live(card, logic, arrays, m1, start, tmp):
             if d.trade.open[k] and d.trade.q[k] > 0:
                 x["legs"][k + 1] = (rows.t.iloc[-1], "open", NAN)
         done.append(x)
-    return {(pd.Timestamp(x["t"]).value, x["side"]): x for x in done}
+    return {(pd.Timestamp(x["t"]).value, x["side"], x["rev"]): x for x in done}
 
 
 def compare(ref, got, tick, qty):

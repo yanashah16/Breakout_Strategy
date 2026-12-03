@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 from pathlib import Path
@@ -35,11 +36,22 @@ def write_json(path: Path, data: Any) -> None:
         os.replace(tmp, path)          # atomic: a crash cannot leave half a file
 
 
+def finite(x):
+    """NaN / inf are not valid JSON (the page cannot read them): turn them into None, recursively."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [finite(v) for v in x]
+    return x
+
+
 def append_jsonl(path: Path, row: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with _lock:
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, default=str) + "\n")
+            f.write(json.dumps(finite(row), default=str) + "\n")
 
 
 def read_jsonl(path: Path, limit: int = 0) -> list:

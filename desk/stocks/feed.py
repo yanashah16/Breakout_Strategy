@@ -17,6 +17,7 @@ from typing import List, Optional
 import pandas as pd
 
 from desk.bars import frame
+from desk.stocks import hours
 from desk.stocks.copies import ib_symbol
 
 log = logging.getLogger("desk.stocks")
@@ -126,8 +127,8 @@ class StockFeed:
         data 15 minutes late to an account without live US-stock data - say so instead of trading on it."""
         ny_now = now_utc.tz_convert(NY)
         m = ny_now.hour * 60 + ny_now.minute
-        if ny_now.weekday() >= 5 or not 570 + self.DELAY_WARN_MIN <= m < 960:
-            return
+        if not 570 + self.DELAY_WARN_MIN <= m < hours.close_minute(ny_now.date()):
+            return                  # closed (weekend, holiday, after an early close) or just opened
         if len(live):
             lag = (now_utc - live.t.iloc[-1]) / pd.Timedelta(minutes=1) - 1
         else:                                                    # no regular-hours minute at all yet today

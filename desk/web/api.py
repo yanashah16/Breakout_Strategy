@@ -1,20 +1,34 @@
 """HTTP API + the static pages."""
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from desk import catalog as cat
 from desk import describe
 from desk.engine import EVENTS
-from desk.store import read_jsonl
+from desk.store import finite, read_jsonl
 
 STATIC = Path(__file__).resolve().parent / "static"
+log = logging.getLogger("desk.web")
+
+
+class SafeJSON(JSONResponse):
+    """NaN / inf are not valid JSON: send them as null instead of failing the whole response."""
+    def render(self, content) -> bytes:
+        try:
+            return super().render(content)
+        except ValueError:                      # a NaN / inf somewhere in the payload
+            log.warning("API response held NaN/inf values; sent them as null")
+            return json.dumps(finite(content), ensure_ascii=False, allow_nan=False,
+                              separators=(",", ":")).encode("utf-8")
 
 
 class AddReq(BaseModel):
@@ -56,7 +70,7 @@ class RiskReq(BaseModel):
 
 
 def build(engine, stocks=None) -> FastAPI:
-    app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
     async def no_cache(request, call_next):        # the browser always loads the current page code

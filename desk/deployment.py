@@ -315,6 +315,11 @@ class Deployment:
                     self.sync()
         if self.trade and self.trade.is_open:
             ex = self.trade.on_minute(row.open, row.high, row.low, row.close, when, self.rules)
+            if ex:                                       # which candle did it: kept for the morning check
+                ts = pd.Timestamp(t)
+                log.info(f"[{self.id}] 1-minute candle "
+                         f"{(ts.tz_convert('America/New_York') if ts.tzinfo else ts):%Y-%m-%d %H:%M} "
+                         f"O {row.open:g} H {row.high:g} L {row.low:g} C {row.close:g} -> exit")
             self._exits(ex)
         for p in list(self.plans):
             if p not in self.plans or p.kind != "stop":
@@ -351,7 +356,10 @@ class Deployment:
                 if self._flat_for_entry():
                     self._enter(p, px, when, contract)
         if self.trade and self.trade.is_open:
-            self._exits(self.trade.on_price(px, when))
+            ex = self.trade.on_price(px, when)
+            if ex:                                       # which price did it: kept for the morning check
+                log.info(f"[{self.id}] live price {px:g} (traded contract {self.trade_px}) -> exit")
+            self._exits(ex)
         for p in list(self.plans):
             if p not in self.plans or p.kind != "stop":
                 continue
@@ -395,7 +403,8 @@ class Deployment:
             self.error = f"signal error: {type(exc).__name__}: {exc}"
             log.exception(f"[{self.id}] on_bar_close failed")
             plans = []
-        self.plans = [p for p in plans if p.kind == "stop" or (p.kind == "open" and self._flat_for_entry())]
+        clean = bar_open.isoformat() if getattr(self.logic, "clean_bar_entry", False) else None   # po: not in an exit bar
+        self.plans = [p for p in plans if p.kind == "stop" or (p.kind == "open" and self._flat_for_entry(bar=clean))]
         for p in plans:
             self.last_signal = p.signal_time
             if p.kind == "market" and self._flat_for_entry(bar=bar_open.isoformat()):

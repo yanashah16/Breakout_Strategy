@@ -94,12 +94,57 @@ closed, added to or counted. The emergency button closes only Pattern Desk's pos
 
 `config/settings.yaml`: hub address, IBKR account, web port, and `dry_run: true` for a practice run
 (signals and trades are simulated, no orders are sent; the top bar shows "Practice mode").
+The `logging:` section sets how long logs are kept and the heartbeat interval (see `config/settings.example.yaml`).
+
+## Logs - what happened overnight
+
+Everything goes to `logs/`, one set of files per **New York** day (whatever time zone the server uses):
+
+| File | What is in it |
+|---|---|
+| `errors-<day>.log` | **Read this first.** Every warning, error and crash with its full traceback and thread. |
+| `desk-<day>.log` | Everything: signals, entries, fills, exits, stop orders, skips, hub problems. |
+| `events-<day>.jsonl` | The same lines as JSON (time, level, strategy row, message, traceback) for scripts. |
+| `heartbeat-<day>.jsonl` | One snapshot a minute: hub / IBKR links, how old each market's price is, open trades + P&L, armed entries, attention, problems, stocks, threads, memory. |
+| `faults.log` | Hard crashes and hangs (Python faulthandler). |
+| `report-<days>.md` | Made by `tools/log_report.py`. |
+
+The desk also writes an ERROR line when: the previous run did not stop cleanly (crash, killed, power
+loss, sleep), there is a gap between heartbeats (process frozen or computer asleep), the hub or IBKR is
+down (at once and every 10 minutes while it lasts), an open trade's market has had no price for over
+2 minutes, an engine cycle is stuck, or any thread dies with an exception.
+
+**The morning check:**
+
+```
+python tools/log_report.py                    # yesterday + today
+python tools/log_report.py --since "2026-12-01 18:00"
+```
+
+It lists starts / stops / crashes, heartbeat gaps, hub-down periods, stale prices, every kind of error
+and warning with a count, the tracebacks, all trades with the closed P&L, and rows that asked for
+attention. Log files older than `logging.retention_days` (default 60) are deleted automatically.
+
+## Running on a VPS
+
+1. Install Python 3.11+, Git, and IB Gateway or TWS (set it to auto-restart and to log in by itself;
+   accept the paper-trading disclaimer once). Never log in with the same IBKR user anywhere else -
+   IBKR then cuts this session's data (code 10197).
+2. Copy or clone `..\hub` and this folder. `python -m pip install -r requirements.txt` in each.
+3. `config\settings.yaml`: copy `settings.example.yaml`, fill in the account and the hub `api_key`.
+4. **Open positions:** copy the whole `state\` folder from the old computer *while the desk is stopped*,
+   so the desk knows its open trades and their stop orders. Without it, the desk sees them as outside
+   positions and leaves them alone.
+5. Start the hub (`python supervisor.py`), then the desk (`start.bat`, which restarts it if it stops).
+   Run both from Windows Task Scheduler "At startup" so a VPS reboot brings them back.
+6. Set the VPS time zone to anything - logs and the trading logic use New York time.
 
 ## For developers
 
 * `ROADMAP.md` - design and phases.
 * `strategies/README.md` - the strategy cards and how to add one.
 * `desk/logic/patterns/research/` - the backtest code, vendored verbatim (`SOURCE_HASHES.txt`).
+* `python tools/log_report.py` - summary of the logs (see "Logs" above).
 * `python -m pytest tests` - trade-rule tests, roll / account tests and the backtest parity check.
 * `python tools/live_paper_check.py [--market MNQ]` - real orders on the PAPER account through the real engine:
   entry, take profit, roll to the next month, restart, broker check, close (refuses non-DU accounts).

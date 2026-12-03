@@ -110,6 +110,7 @@ def test_engine_cycle_practice_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "DEPLOYMENTS", tmp_path / "deployments.json")
     monkeypatch.setattr(E, "EVENTS", tmp_path / "events.jsonl")
     monkeypatch.setattr(B, "DATA", tmp_path)
+    monkeypatch.setattr(E.mkts, "secs_since_open", lambda now: 3600.0)   # any time of day: market open
     s = S.load()
     s.dry_run = True
     eng = E.Engine(s)

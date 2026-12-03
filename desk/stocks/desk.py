@@ -24,6 +24,7 @@ import requests.adapters
 from desk.hub import Hub
 from desk.stocks.bot import DIR, JOURNAL, StockBot
 from desk.stocks.copies import ALL_STOCKS, COPIES, HOW_IT_ENTERS, HOW_IT_EXITS
+from desk.stocks import hours
 from desk.stocks.feed import NY, StockFeed
 from desk.store import read_json, read_jsonl, write_json
 
@@ -194,10 +195,13 @@ class StockDesk:
 
     def _io(self):
         """Network part of a cycle, without the lock: start bar fetches that are due, read the prices."""
-        if not self.engine.hub_state.get("ok"):
+        if not self._linked():
             return
         now = pd.Timestamp.now(tz="UTC")
         now_et = now.tz_convert(NY).tz_localize(None).to_pydatetime()
+        if not hours.minutes_open(now_et, before=5, after=3):
+            self._quotes = None
+            return                  # stock market closed (night, weekend, holiday): nothing to ask the hub
         with self.lock:
             syms = sorted({b.sym for b in self.active()})
             feeds = {s: self.feeds[s] for s in syms if s in self.feeds}
@@ -210,8 +214,14 @@ class StockDesk:
     def active(self) -> List[StockBot]:
         return [b for b in self.bots.values() if self.enabled(b.copy) or b.busy]
 
+    def _linked(self) -> bool:
+        """Hub up AND IBKR linked: otherwise every stock call answers 503 (2026-12-01/02: thousands of
+        "Data service not initialised" lines a night)."""
+        hs = self.engine.hub_state
+        return bool(hs.get("ok")) and bool(hs.get("ibkr", True))
+
     def cycle(self):
-        if not self.engine.hub_state.get("ok"):
+        if not self._linked():
             return
         self.hub.account_id = self.account
         act = self.active()
@@ -247,8 +257,7 @@ class StockDesk:
                     b_, a_ = p.get("bid") or 0, p.get("ask") or 0
                     v = (b_ + a_) / 2 if b_ > 0 and a_ > 0 else None
                 f.current_price = float(v) if v else f.current_price
-            m = now_et.hour * 60 + now_et.minute
-            in_rth = now_et.weekday() < 5 and 570 <= m < 960
+            in_rth = hours.minutes_open(now_et)
             for b in act:
                 f = self.feeds.get(b.sym)
                 if f and f.ready and b.ready:
@@ -256,8 +265,7 @@ class StockDesk:
                     if not in_rth:
                         b.px = f.current_price                      # display only: rules act in regular hours
         # 3. orders: regular hours (+1 minute, so an exit decided at the 15:59 candle close is still sent at once)
-        m = now_et.hour * 60 + now_et.minute
-        if now_et.weekday() < 5 and 570 <= m < 961:
+        if hours.minutes_open(now_et, after=1):
             for b in act:
                 f = self.feeds.get(b.sym)
                 if f and f.con_id and b.ready:

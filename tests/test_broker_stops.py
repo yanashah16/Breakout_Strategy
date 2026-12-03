@@ -511,3 +511,44 @@ def test_closed_by_hand_cancels_the_resting_stops(env):
     d.sync()
     assert hub.working() == {} and d.bstops.legs == {}
     assert len(hub.sent()) == sent_before                            # and no closing order was sent
+
+
+# ---------------------------------------------------------------------------------------------- hub reconnect
+def _lose_after_reconnect(hub, d, filled_at_ibkr: bool):
+    """TWS restarted overnight: the hub no longer finds the stop orders and reports them CANCELLED 0/N.
+    filled_at_ibkr: they really filled before the restart (the position is gone at IBKR)."""
+    for k, s in list(hub.stops.items()):
+        hub.status[k] = {"status": "CANCELLED", "filled_qty": 0, "avg_fill_price": None,
+                         "error_msg": "Not found on IBKR after reconnect"}
+        if filled_at_ibkr:
+            hub.pos[s["con"]] = hub.pos.get(s["con"], 0) + (1 if s["action"] == "BUY" else -1) * s["qty"]
+
+
+def test_stops_lost_by_the_hub_but_filled_at_ibkr_are_booked_at_the_stop_price(env):
+    make, hub, clock, events = env
+    d = make()
+    open_trade(d)                                          # +3, stops at 6990
+    _lose_after_reconnect(hub, d, filled_at_ibkr=True)
+    d.sync()
+    assert d.held == 3 and d.bstops._lost                  # not booked on one look
+    assert not hub.sent()[1:]                              # and no close / new stop sent meanwhile
+    clock.t += 11
+    d.sync()
+    assert d.held == 0 and not d.bstops._lost and d.trade is None
+    assert hub.pos[OLD] == 0 and len(hub.sent()) == 1      # only the entry: nothing closed twice
+    assert any(lv == "warn" and "AT THE STOP PRICE" in t for lv, t in events)
+    j = read_jsonl(DEP.JOURNAL)
+    assert j and j[-1]["pnl"] < 0                          # a loss, not "$0.00 closed by hand"
+
+
+def test_stops_lost_by_the_hub_with_the_position_still_there_are_placed_again(env):
+    make, hub, clock, events = env
+    d = make()
+    open_trade(d)
+    _lose_after_reconnect(hub, d, filled_at_ibkr=False)
+    d.sync()
+    assert d.held == 3 and not d.bstops._lost and not d.bstops.legs
+    assert any(lv == "error" and "ended at IBKR" in t for lv, t in events)
+    clock.t += 61
+    d.sync()
+    assert set(d.bstops.legs) == {"1", "2"}                # protected again

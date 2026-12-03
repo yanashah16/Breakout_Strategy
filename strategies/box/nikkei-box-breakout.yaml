@@ -3,7 +3,7 @@
 # BEST box NKD, BOTH directions, 2016-10 -> 2026-10, 0 tick: full-period ndd 19.32, entries 1655, net $6,775,110 (0 tick)
 # run from box2:  python box/box_backtest.py versions/box_NKD.yaml
 id: nikkei-box-breakout
-name: Nikkei Box Breakout
+name: Nikkei Box Breakout 5m
 family: Nikkei 225
 signal: NKD
 markets:

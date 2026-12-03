@@ -1,50 +1,52 @@
 market,card_id,card_name,engine,chart_tf,pine_file,copied_from,bar_magnifier
-CL,crude-big-thrust-runner,"Crude Big-Thrust Runner",patterns,5,"CL/Crude Big-Thrust Runner.pine","pine_by_name/Crude Big-Thrust Runner.pine",yes
-CL,crude-early-trend-flag,"Crude Early-Trend Flag",patterns,5,"CL/Crude Early-Trend Flag.pine","pine_by_name/Crude Early-Trend Flag.pine",yes
-GC,gold-active-flag,"Gold Active Flag",patterns,5,"GC/Gold Active Flag.pine","pine_by_name/Gold Active Flag.pine",yes
-GC,gold-big-pole-runner,"Gold Big-Pole Runner",patterns,5,"GC/Gold Big-Pole Runner.pine","pine_by_name/Gold Big-Pole Runner.pine",yes
-GC,gold-deep-pause-flag,"Gold Deep-Pause Flag",patterns,5,"GC/Gold Deep-Pause Flag.pine","pine_by_name/Gold Deep-Pause Flag.pine",yes
-GC,gold-high-win-flag,"Gold High-Win Flag",patterns,5,"GC/Gold High-Win Flag.pine","pine_by_name/Gold High-Win Flag.pine",yes
-GC,gold-mature-flag,"Gold Mature Flag",patterns,5,"GC/Gold Mature Flag.pine","pine_by_name/Gold Mature Flag.pine",yes
-GC,gold-strong-trend-flag,"Gold Strong-Trend Flag",patterns,5,"GC/Gold Strong-Trend Flag.pine","pine_by_name/Gold Strong-Trend Flag.pine",yes
-GC,gold-tight-flag,"Gold Tight Flag",patterns,5,"GC/Gold Tight Flag.pine","pine_by_name/Gold Tight Flag.pine",yes
-GC,gold-trend-flag,"Gold Trend-Aligned Flag",patterns,5,"GC/Gold Trend-Aligned Flag.pine","pine_by_name/Gold Trend-Aligned Flag.pine",yes
-NQ,nq-active-flag,"Nasdaq Active Flag",patterns,5,"NQ/Nasdaq Active Flag.pine","pine_by_name/Nasdaq Active Flag.pine",yes
-NQ,nq-bank-first-flag,"Nasdaq Bank-First Flag",patterns,5,"NQ/Nasdaq Bank-First Flag.pine","pine_by_name/Nasdaq Bank-First Flag.pine",yes
-NQ,nq-big-move-flag,"Nasdaq Big-Move Flag",patterns,5,"NQ/Nasdaq Big-Move Flag.pine","pine_by_name/Nasdaq Big-Move Flag.pine",yes
-NQ,nq-classic-flag,"Nasdaq Classic Flag",patterns,5,"NQ/Nasdaq Classic Flag.pine","pine_by_name/Nasdaq Classic Flag.pine",yes
-NQ,nq-finder-flag,"Nasdaq Finder Flag",patterns,5,"NQ/Nasdaq Finder Flag.pine","pine_by_name/Nasdaq Finder Flag.pine",yes
-NQ,nq-selective-flag,"Nasdaq Selective Flag",patterns,5,"NQ/Nasdaq Selective Flag.pine","pine_by_name/Nasdaq Selective Flag.pine",yes
-NQ,nq-steady-flag,"Nasdaq Steady Flag",patterns,5,"NQ/Nasdaq Steady Flag.pine","pine_by_name/Nasdaq Steady Flag.pine",yes
-NQ,nq-swift-flag,"Nasdaq Swift Flag",patterns,5,"NQ/Nasdaq Swift Flag.pine","pine_by_name/Nasdaq Swift Flag.pine",yes
-NQ,nq-thrust-runner,"Nasdaq Thrust Runner",patterns,5,"NQ/Nasdaq Thrust Runner.pine","pine_by_name/Nasdaq Thrust Runner.pine",yes
-NQ,nq-young-trend-flag,"Nasdaq Young-Trend Flag",patterns,5,"NQ/Nasdaq Young-Trend Flag.pine","pine_by_name/Nasdaq Young-Trend Flag.pine",yes
-ES,sp-big-move-flag,"S&P Big-Move Flag",patterns,5,"ES/S&P Big-Move Flag.pine","pine_by_name/S&P Big-Move Flag.pine",yes
-ES,sp-long-flag-runner,"S&P Long Flag Runner",patterns,5,"ES/S&P Long Flag Runner.pine","pine_by_name/S&P Long Flag Runner.pine",yes
-ES,sp-quick-bank-flag,"S&P Quick-Bank Flag",patterns,5,"ES/S&P Quick-Bank Flag.pine","pine_by_name/S&P Quick-Bank Flag.pine",yes
-ES,sp-spike-flag,"S&P Spike Flag",patterns,5,"ES/S&P Spike Flag.pine","pine_by_name/S&P Spike Flag.pine",yes
-ES,sp-strong-trend-flag,"S&P Strong-Trend Flag",patterns,5,"ES/S&P Strong-Trend Flag.pine","pine_by_name/S&P Strong-Trend Flag.pine",yes
-ES,sp-thrust-flag,"S&P Thrust Flag",patterns,5,"ES/S&P Thrust Flag.pine","pine_by_name/S&P Thrust Flag.pine",yes
-CL,crude-double-measured,"Crude Double Top/Bottom",patterns,3,"CL/Crude Double Top-Bottom.pine","pine_by_name/Crude Double Top-Bottom.pine",yes
-GC,gold-double-measured,"Gold Double Top/Bottom",patterns,3,"GC/Gold Double Top-Bottom.pine","pine_by_name/Gold Double Top-Bottom.pine",yes
-NQ,nq-double-measured,"Nasdaq Double Top/Bottom",patterns,5,"NQ/Nasdaq Double Top-Bottom.pine","pine_by_name/Nasdaq Double Top-Bottom.pine",yes
-ES,sp-double-measured,"S&P Double Top/Bottom",patterns,5,"ES/S&P Double Top-Bottom.pine","pine_by_name/S&P Double Top-Bottom.pine",yes
-NQ,nq-flatzone-10m-select,"Nasdaq Flat Zone 10m Select",flatzone,10,"NQ/Nasdaq Flat Zone 10m Select.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_10m_lo.pine",no
-NQ,nq-flatzone-10m,"Nasdaq Flat Zone 10m",flatzone,10,"NQ/Nasdaq Flat Zone 10m.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_10m_hi.pine",no
-NQ,nq-flatzone-15m-select,"Nasdaq Flat Zone 15m Select",flatzone,15,"NQ/Nasdaq Flat Zone 15m Select.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_15m_lo.pine",no
-NQ,nq-flatzone-15m,"Nasdaq Flat Zone 15m",flatzone,15,"NQ/Nasdaq Flat Zone 15m.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_15m_hi.pine",no
-NQ,nq-flatzone-3m-select,"Nasdaq Flat Zone 3m Select",flatzone,3,"NQ/Nasdaq Flat Zone 3m Select.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_3m_lo.pine",no
-NQ,nq-flatzone-3m,"Nasdaq Flat Zone 3m",flatzone,3,"NQ/Nasdaq Flat Zone 3m.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_NQ_3m_hi.pine",no
-ES,sp-flatzone-15m-long-active,"S&P Flat Zone 15m Long Active",flatzone,15,"ES/S&P Flat Zone 15m Long Active.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_ES_15m_long.pine",no
-ES,sp-flatzone-15m-long,"S&P Flat Zone 15m Long",flatzone,15,"ES/S&P Flat Zone 15m Long.pine","../nq_wae_backtest/flatzone/pine/optimized/flatzone_ES_15m.pine",no
-NKD,nikkei-box-breakout,"Nikkei Box Breakout",box,5,"NKD/Nikkei Box Breakout.pine","../nq_wae_backtest/box2/pine_best/box_NKD.pine + stop cap",yes
-YM,dow-box-breakout,"Dow Box Breakout",box,5,"YM/Dow Box Breakout.pine","../nq_wae_backtest/box2/pine_best/box_YM.pine + stop cap",yes
-RTY,russell-box-breakout,"Russell Box Breakout",box,5,"RTY/Russell Box Breakout.pine","../nq_wae_backtest/box2/pine_best/box_RTY.pine + stop cap",yes
-SI,silver-box-breakout,"Silver Box Breakout",box,5,"SI/Silver Box Breakout.pine","../nq_wae_backtest/box2/pine_best/box_SI.pine + stop cap",yes
-YM,dow-flatzone-15m,"Dow Flat Zone 15m",flatzone,15,"YM/Dow Flat Zone 15m.pine","ES/S&P Flat Zone 15m Long.pine + card settings + stop cap",yes
-YM,dow-flatzone-15m-active,"Dow Flat Zone 15m Active",flatzone,15,"YM/Dow Flat Zone 15m Active.pine","ES/S&P Flat Zone 15m Long.pine + card settings + stop cap",yes
-YM,dow-flatzone-15m-long,"Dow Flat Zone 15m Long",flatzone,15,"YM/Dow Flat Zone 15m Long.pine","ES/S&P Flat Zone 15m Long.pine + card settings + stop cap",yes
-ES,es-multi-touch-break,"S&P Multi-Touch Break",lines,5,"ES/S&P Multi-Touch Break.pine","new (backtest/engines/lines_backtest.py) + stop cap",yes
-ES,es-zone-retest-reverse,"S&P Zone Retest Reverse",lines,5,"ES/S&P Zone Retest Reverse.pine","new (backtest/engines/lines_backtest.py) + stop cap",yes
-NQ,nq-multi-touch-break,"Nasdaq Multi-Touch Break",lines,5,"NQ/Nasdaq Multi-Touch Break.pine","new (backtest/engines/lines_backtest.py) + stop cap",yes
-NQ,nq-zone-bounce-reverse,"Nasdaq Zone Bounce Reverse",lines,5,"NQ/Nasdaq Zone Bounce Reverse.pine","new (backtest/engines/lines_backtest.py) + stop cap",yes
+CL,crude-big-thrust-runner,Crude Big-Thrust Runner 5m,patterns,1,CL/Crude Big-Thrust Runner 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-active-flag,Gold Active Flag 5m,patterns,1,GC/Gold Active Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-big-pole-runner,Gold Big-Pole Runner 5m,patterns,1,GC/Gold Big-Pole Runner 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-deep-pause-flag,Gold Deep-Pause Flag 5m,patterns,1,GC/Gold Deep-Pause Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-high-win-flag,Gold High-Win Flag 5m,patterns,1,GC/Gold High-Win Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-mature-flag,Gold Mature Flag 5m,patterns,1,GC/Gold Mature Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-strong-trend-flag,Gold Strong-Trend Flag 5m,patterns,1,GC/Gold Strong-Trend Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-tight-flag,Gold Tight Flag 5m,patterns,1,GC/Gold Tight Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-trend-flag,Gold Trend-Aligned Flag 5m,patterns,1,GC/Gold Trend-Aligned Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-active-flag,Nasdaq Active Flag 5m,patterns,1,NQ/Nasdaq Active Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-bank-first-flag,Nasdaq Bank-First Flag 5m,patterns,1,NQ/Nasdaq Bank-First Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-big-move-flag,Nasdaq Big-Move Flag 5m,patterns,1,NQ/Nasdaq Big-Move Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-classic-flag,Nasdaq Classic Flag 5m,patterns,1,NQ/Nasdaq Classic Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-finder-flag,Nasdaq Finder Flag 5m,patterns,1,NQ/Nasdaq Finder Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-selective-flag,Nasdaq Selective Flag 5m,patterns,1,NQ/Nasdaq Selective Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-steady-flag,Nasdaq Steady Flag 5m,patterns,1,NQ/Nasdaq Steady Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-swift-flag,Nasdaq Swift Flag 5m,patterns,1,NQ/Nasdaq Swift Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-thrust-runner,Nasdaq Thrust Runner 5m,patterns,1,NQ/Nasdaq Thrust Runner 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-young-trend-flag,Nasdaq Young-Trend Flag 5m,patterns,1,NQ/Nasdaq Young-Trend Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-big-move-flag,S&P Big-Move Flag 5m,patterns,1,ES/S&P Big-Move Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-long-flag-runner,S&P Long Flag Runner 5m,patterns,1,ES/S&P Long Flag Runner 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-quick-bank-flag,S&P Quick-Bank Flag 5m,patterns,1,ES/S&P Quick-Bank Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-spike-flag,S&P Spike Flag 5m,patterns,1,ES/S&P Spike Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-strong-trend-flag,S&P Strong-Trend Flag 5m,patterns,1,ES/S&P Strong-Trend Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+ES,sp-thrust-flag,S&P Thrust Flag 5m,patterns,1,ES/S&P Thrust Flag 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+CL,crude-double-measured,Crude Double Top/Bottom 3m,patterns,1,CL/Crude Double Top-Bottom 3m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+GC,gold-double-measured,Gold Double Top/Bottom 3m,patterns,1,GC/Gold Double Top-Bottom 3m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-double-measured,Nasdaq Double Top/Bottom 5m,patterns,1,NQ/Nasdaq Double Top-Bottom 5m.pine,_1m_staging/make_patterns_1m.py (1m exact),no
+NQ,nq-flatzone-10m-select,Nasdaq Flat Zone 10m Select,flatzone,1,NQ/Nasdaq Flat Zone 10m Select.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NQ,nq-flatzone-10m,Nasdaq Flat Zone 10m,flatzone,1,NQ/Nasdaq Flat Zone 10m.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NQ,nq-flatzone-15m-select,Nasdaq Flat Zone 15m Select,flatzone,1,NQ/Nasdaq Flat Zone 15m Select.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NQ,nq-flatzone-15m,Nasdaq Flat Zone 15m,flatzone,1,NQ/Nasdaq Flat Zone 15m.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NQ,nq-flatzone-3m-select,Nasdaq Flat Zone 3m Select,flatzone,1,NQ/Nasdaq Flat Zone 3m Select.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NQ,nq-flatzone-3m,Nasdaq Flat Zone 3m,flatzone,1,NQ/Nasdaq Flat Zone 3m.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+NKD,nikkei-box-breakout,Nikkei Box Breakout 5m,box,1,NKD/Nikkei Box Breakout 5m.pine,make_new.py --stage1m (1m exact),no
+YM,dow-box-breakout,Dow Box Breakout 5m,box,1,YM/Dow Box Breakout 5m.pine,make_new.py --stage1m (1m exact),no
+RTY,russell-box-breakout,Russell Box Breakout 5m,box,1,RTY/Russell Box Breakout 5m.pine,make_new.py --stage1m (1m exact),no
+YM,dow-flatzone-15m,Dow Flat Zone 15m,flatzone,1,YM/Dow Flat Zone 15m.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+YM,dow-flatzone-15m-long,Dow Flat Zone 15m Long,flatzone,1,YM/Dow Flat Zone 15m Long.pine,_1m_staging/make_flatzone_1m.py (1m exact),no
+ES,es-zone-retest-reverse,S&P Zone Retest Reverse 5m,lines,1,ES/S&P Zone Retest Reverse 5m.pine,_1m_staging/make_lines_1m.py (1m exact),no
+ES,sp-double-measured-v2,S&P Double Top/Bottom 10m v2,patterns,1,ES/S&P Double Top-Bottom 10m v2.pine,_1m_staging/make_sp_double_v2.py (1m exact),no
+NQ,nq-multi-touch-break,Nasdaq Multi-Touch Break 5m,lines,1,NQ/Nasdaq Multi-Touch Break 5m.pine,_1m_staging/make_lines_1m.py (1m exact),no
+NQ,nq-zone-bounce-reverse,Nasdaq Zone Bounce Reverse 5m,lines,1,NQ/Nasdaq Zone Bounce Reverse 5m.pine,_1m_staging/make_lines_1m.py (1m exact),no
+SI,silver-box-breakout-15m,Silver 15m Box Breakout,box,1,SI/Silver 15m Box Breakout.pine,../nq_wae_backtest/box2/pine_new/silver-box-breakout-15m.pine (make_new.py),yes
+NKD,nikkei-box-breakout-15m,Nikkei 15m Box Breakout,box,1,NKD/Nikkei 15m Box Breakout.pine,../nq_wae_backtest/box2/pine_new/nikkei-box-breakout-15m.pine (make_new.py),yes
+YM,dow-box-breakout-15m,Dow 15m Box Breakout,box,1,YM/Dow 15m Box Breakout.pine,../nq_wae_backtest/box2/pine_new/dow-box-breakout-15m.pine (make_new.py),yes
+YM,dow-box-breakout-10m,Dow 10m Box Breakout,box,1,YM/Dow 10m Box Breakout.pine,../nq_wae_backtest/box2/pine_new/dow-box-breakout-10m.pine (make_new.py),yes
+RTY,russell-box-breakout-10m,Russell 10m Box Breakout,box,1,RTY/Russell 10m Box Breakout.pine,../nq_wae_backtest/box2/pine_new/russell-box-breakout-10m.pine (make_new.py),yes
+NQ,nq-box-breakout,Nasdaq Box Breakout 5m,box,1,NQ/Nasdaq Box Breakout 5m.pine,../nq_wae_backtest/box2/pine_new/nq-box-breakout.pine (make_new.py),yes
+NKD,nikkei-po-5m,Nikkei PO 5m,po,1,NKD/Nikkei PO 5m.pine,make_new.py --stage1m (1m exact),no
+NQ,nq-po-5m,Nasdaq PO 5m,po,1,NQ/Nasdaq PO 5m.pine,make_new.py --stage1m (1m exact),no

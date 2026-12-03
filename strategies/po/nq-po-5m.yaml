@@ -1,0 +1,65 @@
+# Nasdaq PO 5m  -  from nq_wae_backtest/box2/best_cap/po_NQ_c5_grp.yaml (backtest: research/po_backtest.py, bar magnifier on)
+# Research notes:
+# po NQ, group search, stop cap <= 0.5 %, 2016-10 -> 2026-10, 0 tick
+# group search po NQ: full-period ndd 17.26, entries 2346, net $1,241,188 (0 tick)
+# run from box2:  python po/po_backtest.py best_cap/po_NQ_c5_grp.yaml
+id: nq-po-5m
+name: Nasdaq PO 5m
+family: Nasdaq
+signal: NQ
+markets:
+- MNQ
+- NQ
+pattern: Phase Oscillator, 4 legs, Supertrend runners
+summary: Phase Oscillator breakout on 5-minute candles, 4 legs, long and short.
+how_it_enters: 'Phase Oscillator (EMA 21, 1.5 x ATR 14, smoothed 3) on 5-minute candles crosses +-100: 4 contracts in, at
+  the next candle''s open. Entries only for candles opening 18:00-17:00 New York, with every Supertrend ready. Entry conditions:
+  day_used_min, ema200_slope_min, ema50_dist_min, iv_min, squeeze_max, vwap_min.'
+how_it_exits: C1 leaves on the oscillator exit rule (opposite), or its trailing stop (active at +0.3 %, trails by the same
+  distance). C2 / C3 / C4 leave when the Supertrend (2.5, 20) of the 10 / 60 / 480-minute candles turns, after C1 is out (their
+  stop then at break-even). Stop 0.3 % from the entry. Closed after 96 market hours.
+experimental: false
+default_qty:
+- 1
+- 1
+- 1
+- 1
+engine: po
+source: nq_wae_backtest/box2/best_cap/po_NQ_c5_grp.yaml
+data: {}
+logic:
+  allow_long: true
+  allow_short: true
+  atr_len: 14
+  atr_mult: 1.5
+  ema_len: 21
+  entry_window: 18:00-17:00
+  exit_rule: opposite
+  f_adx_min: null
+  f_day_used_min: 0.6
+  f_ema200_slope_min: 0.3
+  f_ema50_dist_min: 4.7
+  f_ema50_slope_min: null
+  f_iv_min: 11
+  f_min_score: 4.0
+  f_squeeze_max: 1.4
+  f_vwap_min: 4.5
+  full_session: false
+  hold_overnight: true
+  max_hold_hours: 96
+  runners_overnight: true
+  session: eth
+  short_atr_mult: 2.0
+  signal: extreme
+  size_up_mult: 2.5
+  size_up_score: 6
+  smooth_len: 3
+  st_atr_len: 20
+  st_factor: 2.5
+  tf2: 10
+  tf3: 60
+  tf4: 480
+  timeframe: 5
+  trail_pct: 0.3
+  use_vwap: false
+  hard_stop_pct: 0.3

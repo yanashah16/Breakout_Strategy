@@ -139,13 +139,17 @@ class Hub:
     def resolve(self, contract: dict) -> Optional[int]:
         """con_id of a contract (symbol + expiry) - the hub qualifies it on first sight."""
         want = str(contract.get("symbol", "")).upper()
+        self.resolve_answered = False            # True = the hub / IBKR answered and did not know it
         for attempt in range(5):
             res = self._call("POST", "/price", timeout=15,
                              json={"algo_id": self.algo_id, "contracts": [contract]})
             if self.ok(res):
+                self.resolve_answered = True
                 for cid, d in (res.get("prices") or {}).items():
                     if not d.get("symbol") or str(d.get("symbol")).upper() == want:
                         return int(cid)
+            elif res is None or res.get("_status") == 503:
+                return None                      # hub down / IBKR not linked: asking again now cannot help
             time.sleep(1.0 + attempt)
         return None
 

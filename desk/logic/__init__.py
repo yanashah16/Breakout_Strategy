@@ -4,3 +4,4 @@ from desk.logic.patterns import adapter as _patterns  # noqa: F401  (registers "
 from desk.logic.patterns import lines as _lines  # noqa: F401  (registers "lines")
 from desk.logic import flatzone as _flatzone  # noqa: F401,E402  (registers "flatzone")
 from desk.logic import box as _box  # noqa: F401,E402  (registers "box")
+from desk.logic import po as _po  # noqa: F401,E402  (registers "po")

@@ -27,10 +27,7 @@ CARDS = [
     ("flatzone_NQ_3m_hi.yaml", "nq-flatzone-3m", "3m"),
     ("flatzone_NQ_3m_lo.yaml", "nq-flatzone-3m-select", "3m Select"),
     ("flatzone_YM_15m_both.yaml", "dow-flatzone-15m", "15m"),
-    ("flatzone_YM_15m_both2k.yaml", "dow-flatzone-15m-active", "15m Active"),
     ("flatzone_YM_15m.yaml", "dow-flatzone-15m-long", "15m Long"),
-    ("flatzone_ES_15m.yaml", "sp-flatzone-15m-long", "15m Long"),
-    ("flatzone_ES_15m_long.yaml", "sp-flatzone-15m-long-active", "15m Long Active"),
 ]
 
 

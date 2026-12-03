@@ -1,0 +1,98 @@
+# Nasdaq Box Breakout  -  from nq_wae_backtest/box2/best_cap/box_NQ_c5_grp.yaml (backtest: research/box2_backtest.py)
+# Research notes:
+# box NQ, group search, stop cap <= 0.5 %, 2016-10 -> 2026-10, 0 tick
+# group search box NQ: full-period ndd 21.60, entries 1753, net $3,596,146 (0 tick)
+# run from box2:  python box/box_backtest.py best_cap/box_NQ_c5_grp.yaml
+id: nq-box-breakout
+name: Nasdaq Box Breakout 5m
+family: Nasdaq
+signal: NQ
+markets:
+- MNQ
+- NQ
+pattern: Box breakout, 3 targets
+summary: Breakout of a sideways box on 5-minute candles, 3 legs, long and short.
+how_it_enters: 'Box = the last 30 candles (5-minute, wicks), at most None x ATR(200) tall. A fresh close 1.0 ATR beyond the
+  box enters at that close (both), with EMA(50) in the trade''s direction. Entry-condition score: at least 2 of 12 conditions
+  (adx_min, body_max, box_min, day_used_min, ema200_slope_min, ema50_slope_min, iv_min, range_max, squeeze_max, vwap_min,
+  ema50_dist_min, vol_max). Score >= 6: x3.0 size. IV index between 0 and 30.'
+how_it_exits: Stop 100 % of the box height, at most 0.45 % of the price. Leg 1 takes profit at 2.5 R, then the stop goes to
+  the entry. Leg 2 at 3.5 R. Runner trails (gives back 30 % of the best profit), final target 5 R. Closed after 96 market
+  hours.
+experimental: false
+default_qty:
+- 2
+- 0
+- 1
+engine: box
+source: nq_wae_backtest/box2/best_cap/box_NQ_c5_grp.yaml
+data: {}
+logic:
+  atr_len: 14
+  be_mult: null
+  box_atr_len: 200
+  box_bars: 30
+  box_edges: wick
+  break_buffer: 1.0
+  direction: Both
+  ema_len: 50
+  er_days: 20
+  f_adx_min: 23
+  f_body_max: 2.3
+  f_box_min: 7
+  f_day_used_min: 0.2
+  f_ema200_slope_min: 0.6
+  f_ema50_slope_min: 0.2
+  f_iv_min: 15
+  f_min_score: 2
+  f_range_max: 2.9
+  f_squeeze_max: 0.9
+  f_vwap_min: 2.5
+  flat_time: null
+  iv_max: 30
+  iv_min: null
+  ivr_days: 252
+  ivr_max: null
+  ivr_min: null
+  leg2_ema_len: 200
+  leg3_guard_r: null
+  leg3_guard_sl_r: 1
+  max_box_atr: null
+  max_hold_hours: 96
+  max_mult: 3
+  max_trend_er: 0.4
+  min_box_atr: null
+  min_squeeze: 0.85
+  qty1: 2
+  qty2: 0
+  qty3: 1
+  reverse: false
+  reverse_bars: 30
+  risk_pct: null
+  risk_trade_usd: null
+  risk_usd: null
+  short_leg2_ema_len: 20
+  short_sl_box_pct: null
+  short_tp1_mult: null
+  short_tp2_mult: null
+  short_tp3_mult: null
+  short_trail_pct: null
+  size_atr_floor: 1
+  size_step: 0.1
+  size_up_mult: 3.0
+  size_up_score: 6
+  skip_hours: null
+  sl_box_pct: 100
+  start_capital: 100000
+  timeframe: 5
+  tp1_mult: 2.5
+  tp3_mult: 5
+  trail_pct: 30
+  vol_avg: sma
+  vol_fast: 5
+  vol_pct: null
+  vol_slow: 30
+  max_sl_pct: 0.45
+  f_ema50_dist_min: 4.7
+  f_vol_max: 2
+  tp2_mult: 3.5

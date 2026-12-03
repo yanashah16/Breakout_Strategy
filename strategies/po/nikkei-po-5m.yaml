@@ -1,0 +1,63 @@
+# Nikkei PO 5m  -  from nq_wae_backtest/box2/best_cap/po_NKD_c5_tf5.yaml (backtest: research/po_backtest.py, bar magnifier on)
+# Research notes:
+# po NKD_c5_tf5, 5-minute, both directions, stop cap (0.4, 0.3), 2016-10 -> 2026-10, 0 tick
+# po NKD: full-period ndd 16.63, entries 1077, net $492,947 (0 tick)
+# run from box2:  python po/po_backtest.py best_cap/po_NKD_c5_tf5.yaml
+id: nikkei-po-5m
+name: Nikkei PO 5m
+family: Nikkei 225
+signal: NKD
+markets:
+- NKD
+pattern: Phase Oscillator, 4 legs, Supertrend runners
+summary: Phase Oscillator breakout on 5-minute candles, 4 legs, long and short.
+how_it_enters: 'Phase Oscillator (EMA 15, 3.0 x ATR 14, smoothed 1) on 5-minute candles crosses +-100: 4 contracts in, at
+  the next candle''s open. Entries only for candles opening 03:00-11:00 New York, with every Supertrend ready. Entry conditions:
+  ema50_dist_min, adx_min, ema50_slope_min, day_used_min, vwap_min, body_max, range_max.'
+how_it_exits: C1 leaves on the oscillator exit rule (opposite), or its trailing stop (active at +0.3 %, trails by the same
+  distance). C2 / C3 / C4 leave when the Supertrend (1.5, 6) of the 10 / 30 / 120-minute candles turns, after C1 is out (their
+  stop then at break-even). Stop 0.4 % from the entry (shorts 0.3 %). Closed after 48 market hours.
+experimental: false
+default_qty:
+- 1
+- 1
+- 1
+- 1
+engine: po
+source: nq_wae_backtest/box2/best_cap/po_NKD_c5_tf5.yaml
+data: {}
+logic:
+  timeframe: 5
+  session: eth
+  entry_window: 03:00-11:00
+  full_session: false
+  hold_overnight: true
+  signal: extreme
+  exit_rule: opposite
+  ema_len: 15
+  atr_len: 14
+  atr_mult: 3.0
+  smooth_len: 1
+  allow_long: true
+  allow_short: true
+  use_vwap: false
+  st_atr_len: 6
+  st_factor: 1.5
+  tf2: 10
+  tf3: 30
+  tf4: 120
+  runners_overnight: true
+  max_hold_hours: 48
+  trail_pct: 0.3
+  short_exit_rule: zone
+  short_hard_stop_pct: 0.3
+  short_atr_mult: 3.5
+  f_ema50_dist_min: 1
+  f_adx_min: 12
+  size_up_mult: 1.5
+  hard_stop_pct: 0.4
+  f_ema50_slope_min: 0.4
+  f_day_used_min: 0.3
+  f_vwap_min: 5.5
+  f_body_max: 2.8
+  f_range_max: 3.4

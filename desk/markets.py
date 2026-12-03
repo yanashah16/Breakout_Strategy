@@ -150,3 +150,33 @@ def holdable(m: Market, expiry: str, today: dt.date) -> bool:
 def label(symbol: str, expiry: str) -> str:
     """'MES', '202612' -> 'MESZ6'."""
     return f"{symbol}{MONTH_CODES[int(expiry[4:6]) - 1]}{expiry[3]}"
+
+
+# ---------------------------------------------------------------------------- trading hours
+# Every market here is CME Group Globex (CME, CBOT, NYMEX, COMEX): Sunday 18:00 to Friday 17:00 New York,
+# with a daily halt from 17:00 to 18:00. Exchange holidays are not listed - on those days the price simply
+# stops, as during an outage.
+_HALT, _REOPEN = dt.time(17, 0), dt.time(18, 0)
+
+
+def session_open(now_ny: dt.datetime) -> bool:
+    """Is Globex trading at this New York wall-clock time (naive or New York aware)?"""
+    wd, t = now_ny.weekday(), now_ny.time()
+    if wd == 5:                                    # Saturday
+        return False
+    if wd == 6:                                    # Sunday: from the 18:00 open
+        return t >= _REOPEN
+    if wd == 4:                                    # Friday: until the 17:00 close
+        return t < _HALT
+    return not (_HALT <= t < _REOPEN)
+
+
+def secs_since_open(now_ny: dt.datetime) -> Optional[float]:
+    """Seconds since the session (re)opened at 18:00, None while it is closed."""
+    if not session_open(now_ny):
+        return None
+    t = now_ny.replace(tzinfo=None)
+    start = t.replace(hour=_REOPEN.hour, minute=0, second=0, microsecond=0)
+    if t < start:
+        start -= dt.timedelta(days=1)
+    return (t - start).total_seconds()

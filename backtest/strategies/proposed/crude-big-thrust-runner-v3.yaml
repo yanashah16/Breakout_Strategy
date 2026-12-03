@@ -1,0 +1,91 @@
+# NEAR (research 2026-12-02, protocol: optimised on the FULL 10 years, expect ~80 % live) - not deployed.
+# Source card: crude-big-thrust-runner.yaml. Changed settings: {"flag_max_bars": 20, "htf_adx_max": 50, "max_retrace": 0.55, "min_risk_atr": 1.25, "pole_bars": 40, "sl_atr": 0.5, "tp2_r": 10, "vol_max": 1.5}. Cap: pskip2.
+# Data: additive back-adjusted CL (= live desk bars), stop cap skip applied on the REAL entry price after the run. 0 commission, $ per micro, 2016-10-14 -> 2026-10-14.
+#   10y: 486 trades, net $35,114, max DD $1,093, net/DD 32.13, worst trade $-496, top-10 trades 60.5 % of net
+#   halves: 2016-21 net/DD 11.73 | 2021-26 21.05
+#   T1 years: 10/10 profitable (2017-2026) {"2017": 772, "2018": 3100, "2019": 3259, "2020": 2631, "2021": 2697, "2022": 4210, "2023": 2551, "2024": 4117, "2025": 2463, "2026": 8982}; worst rolling 24 months $2,419 -> pass
+#   T2 reverse: best on 2019-10..2026-10 (32.36) scored on 2016-10..2019-10: net $2,507, net/DD 2.21 -> FAIL
+#   T3 neighbours: median 26.66 = 83.0 % of 32.13, min 13.59 (trail_r=1.5) -> pass
+#   T4 1 tick: net/DD 26.36 = 82.0 % -> pass
+#   T5 cross-market (CL settings on the sibling): 502 trades, net $31,456, net/DD 5.49 -> pass
+#   tests passed 4/5, 10y bar >= 15: yes -> NEAR
+id: crude-big-thrust-runner-v3
+name: Crude Big-Thrust Runner 5m (near)
+family: Crude Oil
+signal: CL
+markets:
+- MCL
+- CL
+pattern: Flag breakout
+summary: Needs a very large move in a strong trend, then rides one runner.
+how_it_enters: Waits for a fast, strong move (the pole) followed by a short, quiet
+  pause (the flag). When price breaks out of the pause in the direction of the move,
+  it enters. The stop goes just beyond the other side of the pause.
+how_it_exits: Holds the whole position as one runner with a trailing stop that follows
+  the price, aiming to catch the big moves.
+experimental: false
+default_qty:
+- 0
+- 3
+engine: patterns
+source: best_versions/CL_v2.yaml
+data:
+  htf_anchor: '18:00'
+logic:
+  setup: flag
+  timeframe: 5
+  direction: Both
+  sessions: Both
+  atr_len: 14
+  rth_hours: 09:30-16:00
+  pole_bars: 40
+  pole_atr: 5.0
+  pole_min_bars: 12
+  pole_fast_bars: 8
+  flag_min_bars: 5
+  flag_max_bars: 20
+  max_retrace: 0.55
+  flag_max_pct: 0.5
+  flag_slope_atr: 1.0
+  pole_min_datr: null
+  adx_min: 35
+  adx_max: null
+  fast_tf: 15
+  fast_ema: 50
+  fast_slope_bars: 4
+  fast_slope_atr: null
+  st_tf: 240
+  st_atr: 8
+  st_mult: 2.5
+  trend_tf: 60
+  trend_ema: 50
+  trend_slope: 3
+  trend_slope_atr: null
+  htf_adx_tf: 120
+  htf_adx_len: 14
+  htf_adx_min: 0
+  htf_adx_max: 50
+  vol_max: 1.5
+  vol_len: 20
+  pb_vol_max: null
+  min_risk_atr: 1.25
+  max_day_trades: 3
+  eth_adx_min: 20
+  eth_trend_slope_atr: null
+  eth_pole_min_datr: false
+  sl_atr: 0.5
+  tp_mode: r
+  tp_r: 6.0
+  eth_tp_r: 1.5
+  qty1: 0
+  qty2: 3
+  trail: true
+  trail_r: 2.0
+  be_after_tp1: false
+  tp2_r: 10
+  be_r: null
+  trail_start_r: null
+  trail_pct: null
+stop_cap:
+  pct: 2.0
+  mode: skip

@@ -203,7 +203,7 @@ def run_box(card, p, D, scen):
     out = {}
     for name, (pct, mode, skp) in scen.items():
         _, T, E = B2.simulate(c, bstart, ok, flat, mo, mh, ml, mc, path, *tables, *[a[0] for a in arrays], vr, iv[0],
-                              vmin[0], eok, er, ivl, ivr, FL, FS, *[a[0] for a in extra], qty, float(D.comm), 0.0,
+                              vmin[0], eok, er, ivl, ivr, FL, FS, B2.realc(m1, c, bstart), *[a[0] for a in extra], qty, float(D.comm), 0.0,
                               float(pv), float(tick), float(D.slip), True, float(pct), int(mode), float(skp))
         rev_rows = {int(e[0]) for e in E if e[4] > 0}
         trs = {}

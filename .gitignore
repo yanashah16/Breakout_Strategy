@@ -13,3 +13,8 @@ tests/_replay_out/
 # backtest output / editor
 backtest/results/
 .idea/
+
+# old TradingView export copies / generator scratch output (not the deployed Pines)
+zipped_pine/
+zipped_pine.zip
+pine_deployed/_1m_staging/*/

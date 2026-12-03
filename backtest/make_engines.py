@@ -186,8 +186,12 @@ BOX = [
     ("QS, comm, mcomm, pv, tk, slip, rec):", f"QS, comm, mcomm, pv, tk, slip, rec, {CAP_ARGS}):"),
     # breakout entry
     ("""        unit = max(1.0, np.floor(pct / 100.0 * height / tk + 0.5)) * tk
+        if not np.isnan(slcap):                                    # box2: stop at most slcap % of the real price
+            unit = min(unit, max(1.0, np.floor(slcap / 100.0 * RC[i] / tk)) * tk)
         if not np.isnan(r_tr) or not np.isnan(r_pc):""",
      """        unit = max(1.0, np.floor(pct / 100.0 * height / tk + 0.5)) * tk
+        if not np.isnan(slcap):                                    # box2: stop at most slcap % of the real price
+            unit = min(unit, max(1.0, np.floor(slcap / 100.0 * RC[i] / tk)) * tk)
         cpx = cap_pct * 0.01 * c[i]                                # STOP CAP
         sdist = max(1.0, np.floor(unit / tk + 0.5)) * tk
         su = unit                                                  # stop distance for the sizing

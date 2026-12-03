@@ -37,11 +37,16 @@ class Settings:
     broker_stop_modify_seconds: float = 60.0   # a stop order is moved at most once per this (trailing)
     broker_stop_retry_seconds: float = 60.0    # a stop order that could not be placed is tried again after this
     broker_stop_poll_seconds: float = 5.0      # how often working stop orders are checked for a fill
+    # logging (desk/logsetup.py)
+    log_retention_days: int = 60
+    log_level: str = "INFO"
+    log_console: bool = True
+    heartbeat_seconds: float = 60.0
 
 
 def load(path: Path = CONFIG) -> Settings:
     d = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    h, a, w, e = (d.get(k) or {} for k in ("hub", "account", "web", "engine"))
+    h, a, w, e, lg = (d.get(k) or {} for k in ("hub", "account", "web", "engine", "logging"))
     for p in (STATE, DATA, LOGS):
         p.mkdir(parents=True, exist_ok=True)
     return Settings(
@@ -65,4 +70,8 @@ def load(path: Path = CONFIG) -> Settings:
         broker_stop_modify_seconds=float(e.get("broker_stop_modify_seconds", 60)),
         broker_stop_retry_seconds=float(e.get("broker_stop_retry_seconds", 60)),
         broker_stop_poll_seconds=float(e.get("broker_stop_poll_seconds", 5)),
+        log_retention_days=int(lg.get("retention_days", 60)),
+        log_level=str(lg.get("level") or "INFO"),
+        log_console=bool(lg.get("console", True)),
+        heartbeat_seconds=float(lg.get("heartbeat_seconds", 60)),
     )

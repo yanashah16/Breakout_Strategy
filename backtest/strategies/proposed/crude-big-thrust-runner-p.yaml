@@ -1,0 +1,94 @@
+# PROPOSED (research, not deployed) - Crude Big-Thrust Runner 5m: SAME logic and SAME live cap (skip 2 %) as the live card.
+# Finding 2026-12-02: the card is imported correctly (logic = best_versions/CL_v2.yaml). The desk backtest (run.py) is
+# wrong for CL: it runs on UNADJUSTED continuous data, so contract-roll gaps (CL rolls monthly; 2022 gaps 6-11 $) show up
+# as fake P&L on trades held over a roll (worst desk trade -$2,280 micro = a 9.34 $ roll gap at 00:00) and as fake bars.
+# The live desk back-adjusts its bars at a roll (desk/bars.py) and rolls positions, like the research run (back_adjust).
+# Numbers below: additive back-adjusted data (= live desk), skip cap applied on the REAL entry price, 0 commission,
+# $ per micro (3 MCL), 2016-10-14 -> 2026-10-14:
+#   0 tick : 471 trades, net $36,684, max DD $1,227, net/DD 29.89 (no cap 27.93), worst trade -$468, top-10 trades 61.7 % of net
+#   1 tick : net/DD 26.17 (no cap 20.40)
+#   2016-10..2023-10 net/DD 17.34 | 2023-10..2026-10 net/DD 14.65 (net $16,972) | 2016-21 7.94 | 2021-26 22.54
+#   neighbours (14 settings x 1 step, 28): median net/DD 27.23 = 91 % of 29.89, 82 % keep >= 70 %, min 14.09 (trail_r 1.5)
+#   walk-forward: params re-chosen on 2016-10..2023-10 ONLY (random search + 2 hill-climbs not started from this card)
+#   score 11.65 / 10.69 / 12.30 net/DD on 2023-10..2026-10. The card's own params were tuned on the full period (CL_v2).
+#   desk method (unadjusted, run.py, scenario card) for comparison: 507 trades, net/DD 6.97 - roll artifacts, see above.
+# Skip 1.5 % instead of 2 % is worse (19.66). The cap is applied post-hoc in these numbers (a skipped trade does not
+# free a later signal); run.py's engine cap gives 429 trades / 28.39 on ratio-adjusted data (same picture).
+id: crude-big-thrust-runner-p
+name: Crude Big-Thrust Runner 5m (proposed)
+family: Crude Oil
+signal: CL
+markets:
+- MCL
+- CL
+pattern: Flag breakout
+summary: Needs a very large move in a strong trend, then rides one runner.
+how_it_enters: Waits for a fast, strong move (the pole) followed by a short, quiet pause (the flag). When price
+  breaks out of the pause in the direction of the move, it enters. The stop goes just beyond the other side of the
+  pause.
+how_it_exits: Holds the whole position as one runner with a trailing stop that follows the price, aiming to catch
+  the big moves.
+experimental: false
+default_qty:
+- 0
+- 3
+engine: patterns
+source: best_versions/CL_v2.yaml
+data:
+  htf_anchor: '18:00'
+logic:
+  setup: flag
+  timeframe: 5
+  direction: Both
+  sessions: Both
+  atr_len: 14
+  rth_hours: 09:30-16:00
+  pole_bars: 30
+  pole_atr: 5.0
+  pole_min_bars: 12
+  pole_fast_bars: 8
+  flag_min_bars: 5
+  flag_max_bars: 30
+  max_retrace: 0.6
+  flag_max_pct: 0.5
+  flag_slope_atr: 1.0
+  pole_min_datr: null
+  adx_min: 35
+  adx_max: null
+  fast_tf: 15
+  fast_ema: 50
+  fast_slope_bars: 4
+  fast_slope_atr: null
+  st_tf: 240
+  st_atr: 8
+  st_mult: 2.5
+  trend_tf: 60
+  trend_ema: 50
+  trend_slope: 3
+  trend_slope_atr: null
+  htf_adx_tf: 120
+  htf_adx_len: 14
+  htf_adx_min: 0
+  htf_adx_max: 42
+  vol_max: 2
+  vol_len: 20
+  pb_vol_max: null
+  min_risk_atr: 1
+  max_day_trades: 3
+  eth_adx_min: 20
+  eth_trend_slope_atr: null
+  eth_pole_min_datr: false
+  sl_atr: 0.6
+  tp_mode: r
+  tp_r: 6.0
+  eth_tp_r: 1.5
+  qty1: 0
+  qty2: 3
+  trail: true
+  trail_r: 2.0
+  be_after_tp1: false
+  tp2_r: 15
+  be_r: null
+  trail_start_r: null
+  trail_pct: null
+stop_cap: {pct: 2, mode: skip}   # unchanged from live

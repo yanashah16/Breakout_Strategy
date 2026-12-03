@@ -8,7 +8,7 @@
 #   1 contract fixed (risk_usd: null): 0 tick net/DD 10.70, 1 tick 10.15.
 #   WATCH: neighbours drop (pivot 3 -> 4.2, touches 2 -> 6.6, zone 0.25 -> 7.9). In-sample, no walk-forward yet.
 id: nq-zone-bounce-reverse
-name: Nasdaq Zone Bounce Reverse
+name: Nasdaq Zone Bounce Reverse 5m
 family: Nasdaq 100
 signal: NQ
 markets:

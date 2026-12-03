@@ -96,7 +96,8 @@ DEFAULTS = {"timeframe": 5, "box_bars": 30, "box_edges": "wick", "max_box_atr": 
             "tp2_mult": None, "short_tp1_mult": None, "short_tp2_mult": None, "short_tp3_mult": None, "short_trail_pct": None,
             "short_leg2_ema_len": None, "leg3_guard_r": None, "leg3_guard_sl_r": 1,
             "risk_trade_usd": None, "risk_pct": None, "start_capital": 100000, "size_step": 0.1,
-            "size_atr_floor": 1, "short_sl_box_pct": None, "max_hold_hours": None}
+            "size_atr_floor": 1, "short_sl_box_pct": None, "max_hold_hours": None,
+            "max_sl_pct": None}       # box2: initial stop capped at this % of the real (unadjusted) price
 DEFAULTS.update(FLT.DEFAULTS)              # box2: f_* filters, f_min_score, size_up_score / size_up_mult
 QCOLS = ["qty1", "qty2", "qty3"]
 STATS = STATS + ["max_dd_pct"]             # max drawdown in % of the account peak (start_capital + P&L)
@@ -253,8 +254,8 @@ def mark_flat(QS, acc, peak, max_dd, cap0, max_ddp):
 @njit(cache=True)
 def simulate(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS, EMAS,
              ia, ib, ix, ie, il2, max_box, buf, allow_long, allow_short, sl_pct, tp1, tp3, trail, rev, rev_bars,
-             VR, iv, vmin, eok, ER, IVL, IVR, FL, FS, max_er, min_box, min_sq, be, risk, max_mult, iv_lo, iv_hi, ivr_lo, ivr_hi,
-             s_tp1, s_tp2, s_tp3, s_trail, s_il2, g_r, g_sl, r_tr, r_pc, cap0, s_step, s_floor, s_slp, hold, cmask, min_sc, up_sc, up_m, bx_min, QS, comm, mcomm, pv, tk, slip, rec, cap_pct=0.0, cap_mode=0, cap_skip=0.0):
+             VR, iv, vmin, eok, ER, IVL, IVR, FL, FS, RC, max_er, min_box, min_sq, be, risk, max_mult, iv_lo, iv_hi, ivr_lo, ivr_hi,
+             s_tp1, s_tp2, s_tp3, s_trail, s_il2, g_r, g_sl, r_tr, r_pc, cap0, s_step, s_floor, s_slp, hold, slcap, cmask, min_sc, up_sc, up_m, bx_min, QS, comm, mcomm, pv, tk, slip, rec, cap_pct=0.0, cap_mode=0, cap_skip=0.0):
     """Indicator rows: ATRS[ia], BATRS[ib], TOPS / BOTS[ix], trend EMA EMAS[ie] (-1 = off), leg 2 EMA EMAS[il2].
     max_box = nan when off. Volume filter: enter only when VR[iv] (fast / slow average volume) > vmin (nan = off).
     eok = breakout allowed per bar (skip_hours), ER = daily efficiency ratio per bar; max_er, min_box, min_sq,
@@ -372,6 +373,8 @@ def simulate(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS
                     if not np.isnan(s_slp):            # own stop per side: the reversed side's % of the box
                         pct = s_slp if d < 0 else sl_pct
                         unit = max(1.0, np.floor(pct / 100.0 * height / tk + 0.5)) * tk
+                        if not np.isnan(slcap):
+                            unit = min(unit, max(1.0, np.floor(slcap / 100.0 * RC[i] / tk)) * tk)
                     if d > 0:
                         x_tp1, x_tp2, x_tp3, x_trail, x_il2 = tp1, (-s_tp2 if s_tp2 < 0 else np.nan), tp3, trail, il2
                     else:
@@ -513,6 +516,8 @@ def simulate(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS
                 continue
         pct = s_slp if d < 0 and not np.isnan(s_slp) else sl_pct    # shorts: their own stop (short_sl_box_pct)
         unit = max(1.0, np.floor(pct / 100.0 * height / tk + 0.5)) * tk
+        if not np.isnan(slcap):                                    # box2: stop at most slcap % of the real price
+            unit = min(unit, max(1.0, np.floor(slcap / 100.0 * RC[i] / tk)) * tk)
         cpx = cap_pct * 0.01 * c[i]                                # STOP CAP
         sdist = max(1.0, np.floor(unit / tk + 0.5)) * tk
         su = unit                                                  # stop distance for the sizing
@@ -602,8 +607,8 @@ def simulate(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS
 @njit(parallel=True, cache=True)
 def sweep_kernel(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS, EMAS,
                  IA, IB, IX, IE, IL2, MAXBOX, BUF, ALONG, ASHORT, SLP, TP1, TP3, TRAIL, REV, REVB,
-                 VR, IV, VMIN, eok, ER, IVL, IVR, FL, FS, MAXER, MINBOX, MINSQ, BE, RISK, MAXM, IVLO, IVHI, IVRLO, IVRHI,
-                 STP1, STP2, STP3, STRAIL, SIL2, GR, GSL, RTR, RPC, CAP0, SSTEP, SFLOOR, SSLP, HOLD, CMASK, MINSC, UPSC, UPM, BXMIN, QALL, qoff, comm, mcomm, pv, tk, slip):
+                 VR, IV, VMIN, eok, ER, IVL, IVR, FL, FS, RC, MAXER, MINBOX, MINSQ, BE, RISK, MAXM, IVLO, IVHI, IVRLO, IVRHI,
+                 STP1, STP2, STP3, STRAIL, SIL2, GR, GSL, RTR, RPC, CAP0, SSTEP, SFLOOR, SSLP, HOLD, SLCAP, CMASK, MINSC, UPSC, UPM, BXMIN, QALL, qoff, comm, mcomm, pv, tk, slip):
     """One simulation per setting k (row k of each per-setting array); its quantity sets are QALL[qoff[k]:qoff[k + 1]]
     (output rows in that order)."""
     out = np.empty((qoff[-1] - qoff[0], 11))       # len(STATS)
@@ -611,9 +616,9 @@ def sweep_kernel(c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, 
         out[qoff[k] - qoff[0]:qoff[k + 1] - qoff[0]] = simulate(
             c, bstart, ok, flat, mo, mh, ml, mc, bpath, ATRS, BATRS, TOPS, BOTS, EMAS,
             IA[k], IB[k], IX[k], IE[k], IL2[k], MAXBOX[k], BUF[k], ALONG[k], ASHORT[k], SLP[k], TP1[k], TP3[k],
-            TRAIL[k], REV[k], REVB[k], VR, IV[k], VMIN[k], eok, ER, IVL, IVR, FL, FS, MAXER[k], MINBOX[k], MINSQ[k], BE[k], RISK[k],
+            TRAIL[k], REV[k], REVB[k], VR, IV[k], VMIN[k], eok, ER, IVL, IVR, FL, FS, RC, MAXER[k], MINBOX[k], MINSQ[k], BE[k], RISK[k],
             MAXM[k], IVLO[k], IVHI[k], IVRLO[k], IVRHI[k], STP1[k], STP2[k], STP3[k], STRAIL[k], SIL2[k], GR[k], GSL[k],
-            RTR[k], RPC[k], CAP0[k], SSTEP[k], SFLOOR[k], SSLP[k], HOLD[k], CMASK[k], MINSC[k], UPSC[k], UPM[k], BXMIN[k], QALL[qoff[k]:qoff[k + 1]], comm, mcomm, pv, tk, slip, False)[0]
+            RTR[k], RPC[k], CAP0[k], SSTEP[k], SFLOOR[k], SSLP[k], HOLD[k], SLCAP[k], CMASK[k], MINSC[k], UPSC[k], UPM[k], BXMIN[k], QALL[qoff[k]:qoff[k + 1]], comm, mcomm, pv, tk, slip, False)[0]
     return out
 
 
@@ -651,7 +656,8 @@ def build(tg, h, l, c, v, edges):
              num("short_tp1_mult"), tp2_slot(tg), num("short_tp3_mult"), num("short_trail_pct"),
              index("short_leg2_ema_len", emas).astype(float), num("leg3_guard_r"), num("leg3_guard_sl_r"),
              num("risk_trade_usd"), num("risk_pct"), num("start_capital"), num("size_step"), num("size_atr_floor"), num("short_sl_box_pct"),
-             num("max_hold_hours") * 60.0 / tg.timeframe.astype(float).to_numpy()]     # max hold in chart bars
+             num("max_hold_hours") * 60.0 / tg.timeframe.astype(float).to_numpy(),     # max hold in chart bars
+             num("max_sl_pct")]
     return tables, arrays, vr, iv, vmin, extra
 
 
@@ -703,7 +709,7 @@ def run_single(m1, mo, mh, ml, mc, p, cfg, stamp):
     extra = extra + fx
     qty = tg[QCOLS].to_numpy(float)
     st, T, E = simulate(c, bstart, ok, flat, mo, mh, ml, mc, bar_path(bstart, mh, ml, mc), *tables,
-                        *[a[0] for a in arrays], vr, iv[0], vmin[0], eok, er, ivl, ivr, FL, FS, *[a[0] for a in extra], qty,
+                        *[a[0] for a in arrays], vr, iv[0], vmin[0], eok, er, ivl, ivr, FL, FS, realc(m1, c, bstart), *[a[0] for a in extra], qty,
                         float(cost["commission"]), float(cost["micro_commission"]),
                         float(cost["point_value"]), float(cost["tick"]), float(cost["slippage_ticks"]), True)
     st = st[0]
@@ -813,7 +819,7 @@ def run_sweep(m1, mo, mh, ml, mc, grid, cfg, stamp):
             s1 = min(s0 + step, len(tg))
             out[qoff[s0]:qoff[s1]] = sweep_kernel(c, bstart, ok, flat, mo, mh, ml, mc, bpath, *tables,
                                                   *[a[s0:s1] for a in arrays], vr, iv[s0:s1], vmin[s0:s1],
-                                                  eok, er, ivl, ivr, FL, FS, *[a[s0:s1] for a in extra], QALL, qoff[s0:s1 + 1], float(cost["commission"]),
+                                                  eok, er, ivl, ivr, FL, FS, realc(m1, c, bstart), *[a[s0:s1] for a in extra], QALL, qoff[s0:s1 + 1], float(cost["commission"]),
                                                   float(cost["micro_commission"]), float(cost["point_value"]), float(cost["tick"]),
                                                   float(cost["slippage_ticks"]))
             done += qoff[s1] - qoff[s0]
@@ -841,6 +847,13 @@ def run_sweep(m1, mo, mh, ml, mc, grid, cfg, stamp):
         print(f"\nTop 5 by net profit / max drawdown, at least {mt} trades (entries):")
         print(by_dd[by_dd.entries >= mt][show].head(5).to_string(index=False))
     print(f"\n-> results/box_sweep_{stamp}.csv (every combination, highest net profit first)")
+
+
+def realc(m1, c, bstart):
+    """Real (unadjusted) close of every chart bar."""
+    if "adj" not in m1:
+        return np.ascontiguousarray(c, dtype=np.float64)
+    return np.ascontiguousarray(c - m1["adj"].to_numpy(float)[bstart[1:] - 1], dtype=np.float64)
 
 
 def load_big(instrument, adjust):
@@ -904,6 +917,8 @@ def main():
         raise SystemExit(f"instrument must be one of {list(SPECS)}, not {data['instrument']!r}")
     if data["source"] == "futures_1m":
         m1 = load_big(data["instrument"], data["back_adjust"])
+        if data["back_adjust"]:          # back-adjustment per row: % stops are taken of the real price
+            m1["adj"] = m1.close - load_big(data["instrument"], False).close
     elif data["source"] == "local":
         if data["instrument"] in ("GC", "CL"):
             raise SystemExit(f"{data['instrument']} is only in source: futures_1m")

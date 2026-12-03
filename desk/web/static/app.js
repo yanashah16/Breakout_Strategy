@@ -211,6 +211,7 @@ function scopeFamilies() { return [...new Set(scopedCatalog().map(c => c.family)
 
 function qtyLabels(legs, n) {
   if (n === 3) return legs.map(l => ["Target 1", "Leg 2", "Runner"][l]);   // box cards: 3 legs
+  if (n === 4) return legs.map(l => ["C1", "Runner 2", "Runner 3", "Runner 4"][l]);   // po cards: 4 legs
   return legs.length > 1 ? ["Target", "Runner"] : ["Contracts"];
 }
 

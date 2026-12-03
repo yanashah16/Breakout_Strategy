@@ -1,0 +1,98 @@
+# Russell 10m Box Breakout  -  from nq_wae_backtest/box2/best_cap/box_RTY_c5_tf10.yaml (backtest: research/box2_backtest.py)
+# Research notes:
+# box RTY_c5_tf10, 10-minute, both directions, stop cap 0.5, 2016-10 -> 2026-10, 0 tick
+# box RTY: full-period ndd 16.12, entries 2364, net $390,440 (0 tick)
+# run from box2:  python box/box_backtest.py best_cap/box_RTY_c5_tf10.yaml
+id: russell-box-breakout-10m
+name: Russell 10m Box Breakout
+family: Russell 2000
+signal: RTY
+markets:
+- M2K
+- RTY
+pattern: Box breakout, 3 targets
+summary: Breakout of a sideways box on 10-minute candles, 3 legs, long and short.
+how_it_enters: 'Box = the last 60 candles (10-minute, closes), at most 8 x ATR(200) tall. A fresh close 0.1 ATR beyond the
+  box enters at that close (both), with EMA(400) in the trade''s direction. Entry-condition score: at least 2 of 10 conditions
+  (vwap_min, ema50_slope_min, adx_min, body_max, range_max, box_min, iv_min, ema50_dist_min, squeeze_max, vol_max). Score
+  >= 7: x3 size. IV index between 12 and 30. No entries 11:30-13:30 New York.'
+how_it_exits: 'Stop 75 % of the box height, at most 0.5 % of the price. Leg 1 takes profit at 0.75 R, then the stop goes to
+  the entry. Leg 2 at 1.5 R. Runner trails (gives back 80 % of the best profit), final target 6 R. Original stop hit within
+  30 candles: reverses once. Closed after 24 market hours.'
+experimental: false
+default_qty:
+- 3
+- 0
+- 1
+engine: box
+source: nq_wae_backtest/box2/best_cap/box_RTY_c5_tf10.yaml
+data: {}
+logic:
+  timeframe: 10
+  box_bars: 60
+  box_edges: close
+  max_box_atr: 8
+  box_atr_len: 200
+  break_buffer: 0.1
+  ema_len: 400
+  direction: Both
+  reverse: true
+  reverse_bars: 30
+  atr_len: 14
+  sl_box_pct: 75
+  tp1_mult: 0.75
+  leg2_ema_len: 200
+  tp3_mult: 6
+  trail_pct: 80
+  qty1: 3
+  qty2: 0
+  qty3: 1
+  flat_time: null
+  vol_fast: 5
+  vol_slow: 30
+  vol_pct: null
+  vol_avg: sma
+  skip_hours: 11:30-13:30
+  min_box_atr: null
+  min_squeeze: 1.0
+  max_trend_er: null
+  er_days: 20
+  be_mult: null
+  risk_usd: null
+  max_mult: 3
+  iv_min: 12
+  iv_max: 30
+  ivr_min: null
+  ivr_max: null
+  ivr_days: 252
+  short_tp1_mult: null
+  short_tp2_mult: null
+  short_tp3_mult: null
+  short_trail_pct: null
+  short_leg2_ema_len: null
+  leg3_guard_r: null
+  leg3_guard_sl_r: 1
+  risk_trade_usd: null
+  risk_pct: null
+  start_capital: 100000
+  size_step: 0.1
+  size_atr_floor: 1
+  short_sl_box_pct: null
+  max_hold_hours: 24
+  tp2_mult: 1.5
+  f_day_used_min: null
+  f_vwap_min: 3.5
+  f_ema50_slope_min: 0.9
+  f_adx_min: 27
+  f_body_max: 2.3
+  f_range_max: 1.9
+  f_box_min: 3
+  f_min_score: 2
+  size_up_score: 7
+  size_up_mult: 3
+  f_iv_min: 14
+  f_ema50_dist_min: 4.7
+  f_ema200_slope_min: null
+  max_sl_pct: 0.5
+  f_squeeze_max: 1.1
+  f_vol_max: 4

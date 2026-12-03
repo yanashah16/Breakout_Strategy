@@ -391,7 +391,7 @@ class BoxLogic(Logic):
                  "trail", "rev", "rev_bars"]
         xn = ["max_er", "min_box", "min_sq", "be", "risk", "max_mult", "iv_lo", "iv_hi", "ivr_lo", "ivr_hi", "s_tp1",
               "s_tp2", "s_tp3", "s_trail", "s_il2", "g_r", "g_sl", "r_tr", "r_pc", "cap0", "s_step", "s_floor", "s_slp",
-              "hold", "cmask", "min_sc", "up_sc", "up_m", "bx_min"]
+              "hold", "slcap", "cmask", "min_sc", "up_sc", "up_m", "bx_min"]
         k = dict(zip(names, a)) | dict(zip(xn, ex))
         emas = list(dict.fromkeys(int(x) for col in ("ema_len", "leg2_ema_len", "short_leg2_ema_len")
                                   for x in tg[col] if not B.is_off(x)))
@@ -481,6 +481,8 @@ class BoxLogic(Logic):
         boost = bool(not nan(k["up_sc"]) and sc >= k["up_sc"])
         tk = self.tick
         unit = max(1.0, math.floor(k["sl_pct"] / 100.0 * height / tk + 0.5)) * tk
+        if not nan(k["slcap"]):              # max_sl_pct: 1 R at most slcap % of the (real) breakout close
+            unit = min(unit, max(1.0, math.floor(k["slcap"] / 100.0 * c[i] / tk)) * tk)
         stop = c[i] - d * max(1.0, math.floor(unit / tk + 0.5)) * tk
         t = a["t"]
         nxt = t[i] + pd.Timedelta(minutes=self.timeframe)

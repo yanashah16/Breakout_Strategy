@@ -1,0 +1,59 @@
+# S&P Double Top/Bottom 10m v2  -  deployed 2026-12-03 (replaces sp-double-measured, which failed the 5-test protocol)
+# 4 of 5 tests (NEAR). Research numbers: backtest/strategies/double/sp-double-measured-v2.yaml
+# Stop cap: config/stop_caps.yaml (tighten 0.8 %). Pine: pine_deployed/ES/S&P Double Top-Bottom 10m v2.pine
+id: sp-double-measured-v2
+name: S&P Double Top/Bottom 10m v2
+family: S&P 500
+signal: ES
+markets:
+- MES
+- ES
+pattern: Double top / bottom
+summary: 'Long only: double bottoms on 10-minute candles in a calm market (ADX at most 25), targeting the measured
+  move.'
+how_it_enters: Looks for price testing the same low twice and failing (a W shape). When price breaks the middle
+  of the pattern it buys - only when the chart ADX(14) is at most 25. No short trades. The stop goes just beyond
+  the two lows.
+how_it_exits: Takes part of the profit at the first target and lets the rest run with a trailing stop. After the
+  first target the stop moves to break-even, so the rest cannot lose. On signals with strong volume it trades double
+  the size.
+experimental: false
+default_qty:
+- 1
+- 2
+engine: patterns
+source: backtest/strategies/double/sp-double-measured-v2.yaml (research 2026-12-02, full-10-year protocol)
+data:
+  htf_anchor: '18:00'
+logic:
+  setup: double
+  direction: Long only
+  atr_len: 14
+  tp_mode: r
+  tp_mm: 0.8
+  be_after_tp1: true
+  trail: true
+  timeframe: 10
+  pv_bars: 3
+  min_gap: 8
+  max_gap: 40
+  tol_atr: 0.75
+  height_atr: 2.5
+  max_age: 20
+  prior_atr: 1.0
+  prior_bars: 20
+  trend_ema: null
+  max_day_trades: 2
+  sl_atr: 0.0
+  min_risk_pct: 0.1
+  tp_r: 5.0
+  eth_tp_r: null
+  trail_r: 6.0
+  tp2_r: 50
+  qty1: 1
+  qty2: 2
+  vo_boost: 15
+  build_boost: 1.2
+  boost_qty1: 2
+  boost_qty2: 4
+  adx_max: 25

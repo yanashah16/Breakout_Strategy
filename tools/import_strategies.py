@@ -14,6 +14,7 @@ Names describe behaviour, not version numbers. The original version is kept in
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -120,13 +121,9 @@ CARDS = [
     ("gold-strong-trend-flag", "best_versions/GC_v8.yaml", "Gold Strong-Trend Flag",
      "Very short, sharp moves, but only in a very strong trend."),
     # ---- Crude flags
-    ("crude-early-trend-flag", "best_versions/CL_v1.yaml", "Crude Early-Trend Flag",
-     "Trades flags while the bigger trend is still young."),
     ("crude-big-thrust-runner", "best_versions/CL_v2.yaml", "Crude Big-Thrust Runner",
      "Needs a very large move in a strong trend, then rides one runner."),
     # ---- double top / bottom
-    ("sp-double-measured", "double_top/double_ES_mm.yaml", "S&P Double Top/Bottom",
-     "Targets the pattern's measured move. Trades bigger when volume is strong."),
     ("nq-double-measured", "double_top/double_NQ_mm.yaml", "Nasdaq Double Top/Bottom",
      "Targets the pattern's measured move. Trades bigger when volume is strong."),
     ("gold-double-measured", "double_top/double_GC_mm.yaml", "Gold Double Top/Bottom",
@@ -168,7 +165,8 @@ def card(cid, src, name, character, market=None) -> dict:
     legs = [int(s.get("qty1") or 0), int(s.get("qty2") or 0)]
     out = {
         "id": cid,
-        "name": name,
+        # the timeframe is part of every strategy name (same rule as pine_deployed/_1m_staging/set_titles.py)
+        "name": name if re.search(r"\b\d+m\b", name) else f"{name} {int(s['timeframe'])}m",
         "family": family,
         "signal": sig,
         "markets": markets,

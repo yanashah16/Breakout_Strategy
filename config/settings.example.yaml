@@ -22,3 +22,9 @@ engine:
   reconcile_minutes: 5              # how often positions are checked against IBKR
   dry_run: false                    # true = practice: no orders are sent (fills simulated at the live price)
   auto_roll: true                   # an open trade moves to the next contract month on the roll date (or when you pick another month)
+
+logging:                            # files in logs/, one set per New York day (see desk/logsetup.py)
+  retention_days: 60                # older log files are deleted
+  level: INFO                       # DEBUG for more detail
+  console: true                     # also print to the window
+  heartbeat_seconds: 60             # one status snapshot per minute in heartbeat-<day>.jsonl

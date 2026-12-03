@@ -3,7 +3,7 @@
 # BEST box YM, BOTH directions, 2016-10 -> 2026-10, 0 tick: full-period ndd 16.86, entries 1314, net $2,309,814 (0 tick)
 # run from box2:  python box/box_backtest.py versions/box_YM.yaml
 id: dow-box-breakout
-name: Dow Box Breakout
+name: Dow Box Breakout 5m
 family: Dow
 signal: YM
 markets:

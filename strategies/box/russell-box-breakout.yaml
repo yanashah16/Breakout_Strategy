@@ -3,7 +3,7 @@
 # BEST box RTY, BOTH directions, 2016-10 -> 2026-10, 0 tick: full-period ndd 15.33, entries 3913, net $735,219 (0 tick)
 # run from box2:  python box/box_backtest.py versions/box_RTY.yaml
 id: russell-box-breakout
-name: Russell Box Breakout
+name: Russell Box Breakout 5m
 family: Russell 2000
 signal: RTY
 markets:

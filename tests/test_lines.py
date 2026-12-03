@@ -11,7 +11,7 @@ def test_cards_build_on_the_lines_engine():
     cards, problems = catalog.load()
     assert not problems
     lines = {k for k, c in cards.items() if c.get("engine") == "lines"}
-    assert lines == {"es-multi-touch-break", "nq-multi-touch-break", "nq-zone-bounce-reverse", "es-zone-retest-reverse"}
+    assert lines == {"nq-multi-touch-break", "nq-zone-bounce-reverse", "es-zone-retest-reverse"}
     for k in lines:
         assert cards[k]["experimental"] is False         # the research settings, no longer marked experimental
 
