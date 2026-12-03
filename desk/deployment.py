@@ -109,6 +109,7 @@ class Deployment:
         # ---- not saved
         self.signal_px: Optional[float] = None
         self.trade_px: Optional[float] = None
+        self.signal_month: Optional[str] = None      # month of the contract signal_px comes from (engine)
         self._retry_at = 0.0
         self._rejects = 0
         self._unanswered = None
@@ -977,6 +978,11 @@ class Deployment:
     def _basis(self, fill: float) -> float:
         """Traded contract minus the signal series (0 unless the bars are on another month, near a roll)."""
         if self.signal_px is None or self.trade_px is None:
+            return 0.0
+        if self.signal_month and self.pos_expiry and str(self.signal_month)[:6] == str(self.pos_expiry)[:6]:
+            # same month (e.g. MGC and GC Feb): any price gap is only two last-trade prints of different
+            # ages, not a basis. 2026-12-03 MGC: -0.9 measured -> the desk's break-even stop sat 0.9 above
+            # the IBKR one and fired while IBKR (correctly) did not.
             return 0.0
         b = self.market.round_tick(self.trade_px - self.signal_px)
         return 0.0 if abs(b) <= 2 * self.market.tick + 1e-9 else b

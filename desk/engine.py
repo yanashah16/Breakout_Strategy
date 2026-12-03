@@ -611,13 +611,21 @@ class Engine:
             log.warning(f"[{sym}] {tf}-minute bar close took {took:.1f}s for {len(mine)} strategies")
 
     def _basis(self, sym: str, book: BarBook):
-        """Front contract minus the bar series (0 while both are the same month)."""
-        cid = (self.contracts.get(sym) or (None,))[0]
-        px = self.px.get(cid) if cid else None
-        if px and book.current_price:
+        """Front contract minus the bar series (0 while both are the same month).
+        From the two months' LIVE quotes, never from book.current_price: for a continuous stream the hub's
+        "current price" is the last bar's close, so a fast minute looked like a month gap (2026-12-02 19:00
+        NKD Tokyo open: basis -175 while both were NKDZ6 -> the IBKR stop of a short 175 points too tight)."""
+        cid, front_m = self.contracts.get(sym) or (None, None)
+        sm = book.series_month
+        if not cid or sm is None or sm == front_m:
+            self.book_basis[sym] = 0.0
+            return
+        scid = self._month_id(sym, sm)
+        a, b = self.px.get(int(cid)), (self.px.get(int(scid)) if scid else None)
+        if a and b:
             spec = mkts.get(sym)
-            b = spec.round_tick(px - book.current_price)
-            self.book_basis[sym] = 0.0 if abs(b) <= 2 * spec.tick + 1e-9 else b
+            x = spec.round_tick(a - b)
+            self.book_basis[sym] = 0.0 if abs(x) <= 2 * spec.tick + 1e-9 else x
 
     # ------------------------------------------------------------------ contracts and prices
     def _contracts(self, act: List[Deployment]):
@@ -734,7 +742,16 @@ class Engine:
         old = book.series_month
         if old is None or old == m1:
             book.series_month = m1
+            book.series_cand = None
             return rows
+        # cur is the last bar's close (see _basis), so one fast minute can make the other month look closer:
+        # 2026-12-02 13:20 NKD "moved" Z6 -> H7 and 13:26 back (open trades shifted +55, then -60). A real
+        # move of the hub's stream goes FORWARD and stays: confirm it over several minutes (back: much longer).
+        n = book.series_cand[1] + 1 if book.series_cand and book.series_cand[0] == m1 else 1
+        book.series_cand = (m1, n)
+        if n < (self.SERIES_CONFIRM if m1 > old else self.SERIES_CONFIRM_BACK):
+            return rows
+        book.series_cand = None
         book.series_month = m1
         if old not in pts:
             return rows
@@ -796,6 +813,8 @@ class Engine:
                           " and NO stop order rests at IBKR. Check it in TWS."), "error")
 
     REOPEN_GRACE = 90.0     # seconds after the 18:00 Globex reopen before live prices may trigger anything
+    SERIES_CONFIRM = 3              # minutes a forward move of the bar stream must be seen (see _series)
+    SERIES_CONFIRM_BACK = 30        # ... and a move back to an earlier month
     MAX_SPREAD_TICKS = 10   # a bid/ask mid is used as the price only when the spread is at most this
 
     def _mid(self, contract: dict, p: dict) -> Optional[float]:
@@ -861,7 +880,7 @@ class Engine:
                 d.trade_px = None
                 getattr(self, "_blind", {}).pop(d.id, None)
                 continue
-            scid = (self.contracts.get(d.market.signal_symbol) or (None,))[0]
+            scid, d.signal_month = self.contracts.get(d.market.signal_symbol) or (None, None)
             sp = self.px.get(scid) if scid else None
             sig = sp - self.book_basis.get(d.market.signal_symbol, 0.0) if sp else None
             tcid = d.pos_con_id or (self.contracts.get(d.market.symbol) or (None,))[0]

@@ -65,6 +65,7 @@ class BarBook:
         # by the calendar spread. Older minutes are then shifted by that jump (like TradingView's
         # back-adjusted ES1!), so no pattern is built on the jump. Kept in memory; the cache stays raw.
         self.series_month: Optional[str] = None
+        self.series_cand: Optional[tuple] = None    # (month, minutes seen) - a move not yet confirmed
         self.adjust: List[tuple] = []         # (first minute of the new month, jump)
 
     # ------------------------------------------------------------------ warm-up
