@@ -354,16 +354,6 @@
   ]
  },
  {
-  "id": "nikkei-box-breakout@nkd-2",
-  "strategy": "nikkei-box-breakout",
-  "market": "NKD",
-  "qty": [
-   3,
-   3,
-   1
-  ]
- },
- {
   "id": "silver-box-breakout-15m@sil",
   "strategy": "silver-box-breakout-15m",
   "market": "SIL",
