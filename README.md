@@ -4,6 +4,21 @@ Runs the chart-pattern strategies (flags, double tops / bottoms, pullbacks, tren
 IBKR through the **Trading Hub**. Built to be operated by someone who does not need to know how the
 strategies work inside.
 
+## First time on a new computer (once)
+
+1. Install **Python 3.12+** (python.org, tick "Add python.exe to PATH") and **Git** (git-scm.com).
+2. Get the code: `git clone https://github.com/yanashah16/Breakout_Strategy.git pattern_desk`
+   (or download the ZIP from GitHub and unzip it; `update.bat` links it to GitHub later).
+3. Copy `config\settings.example.yaml` to `config\settings.yaml` and fill in your IBKR **account** and the
+   hub **api_key**.
+4. Set up the **Trading Hub** (separate repository, see its README) - Pattern Desk sends every order through it.
+5. Double-click **`start.bat`** (it installs the Python packages the first time).
+   The Strategies page then lists the deployed strategies with their sizes (`config/deployments.default.json`),
+   **all switched OFF**: check the account / quantity of each row and switch on the ones you want.
+
+To get a newer version later: close Pattern Desk, double-click **`update.bat`**, start again.
+Your settings, trades and switches (`config\settings.yaml`, `state\`) are never touched by an update.
+
 ## Start
 
 1. Start **TWS / IB Gateway** and log in.

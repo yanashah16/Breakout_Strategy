@@ -1,0 +1,484 @@
+[
+ {
+  "id": "crude-big-thrust-runner@mcl",
+  "strategy": "crude-big-thrust-runner",
+  "market": "MCL",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "crude-double-measured@mcl",
+  "strategy": "crude-double-measured",
+  "market": "MCL",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "gold-active-flag@mgc",
+  "strategy": "gold-active-flag",
+  "market": "MGC",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "gold-big-pole-runner@mgc",
+  "strategy": "gold-big-pole-runner",
+  "market": "MGC",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "gold-deep-pause-flag@mgc",
+  "strategy": "gold-deep-pause-flag",
+  "market": "MGC",
+  "qty": [
+   1,
+   3
+  ]
+ },
+ {
+  "id": "gold-double-measured@mgc",
+  "strategy": "gold-double-measured",
+  "market": "MGC",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "gold-high-win-flag@mgc",
+  "strategy": "gold-high-win-flag",
+  "market": "MGC",
+  "qty": [
+   1,
+   3
+  ]
+ },
+ {
+  "id": "gold-mature-flag@mgc",
+  "strategy": "gold-mature-flag",
+  "market": "MGC",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "gold-strong-trend-flag@mgc",
+  "strategy": "gold-strong-trend-flag",
+  "market": "MGC",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "gold-tight-flag@mgc",
+  "strategy": "gold-tight-flag",
+  "market": "MGC",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "gold-trend-flag@mgc",
+  "strategy": "gold-trend-flag",
+  "market": "MGC",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-active-flag@mnq",
+  "strategy": "nq-active-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-bank-first-flag@mnq",
+  "strategy": "nq-bank-first-flag",
+  "market": "MNQ",
+  "qty": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": "nq-big-move-flag@mnq",
+  "strategy": "nq-big-move-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-classic-flag@mnq",
+  "strategy": "nq-classic-flag",
+  "market": "MNQ",
+  "qty": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": "nq-double-measured@mnq",
+  "strategy": "nq-double-measured",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-finder-flag@mnq",
+  "strategy": "nq-finder-flag",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-selective-flag@mnq",
+  "strategy": "nq-selective-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-steady-flag@mnq",
+  "strategy": "nq-steady-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-swift-flag@mnq",
+  "strategy": "nq-swift-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-thrust-runner@mnq",
+  "strategy": "nq-thrust-runner",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "nq-young-trend-flag@mnq",
+  "strategy": "nq-young-trend-flag",
+  "market": "MNQ",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "sp-big-move-flag@mes",
+  "strategy": "sp-big-move-flag",
+  "market": "MES",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "sp-long-flag-runner@mes",
+  "strategy": "sp-long-flag-runner",
+  "market": "MES",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "sp-quick-bank-flag@mes",
+  "strategy": "sp-quick-bank-flag",
+  "market": "MES",
+  "qty": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": "sp-spike-flag@mes",
+  "strategy": "sp-spike-flag",
+  "market": "MES",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "sp-strong-trend-flag@mes",
+  "strategy": "sp-strong-trend-flag",
+  "market": "MES",
+  "qty": [
+   0,
+   3
+  ]
+ },
+ {
+  "id": "sp-thrust-flag@mes",
+  "strategy": "sp-thrust-flag",
+  "market": "MES",
+  "qty": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": "nq-flatzone-10m@mnq",
+  "strategy": "nq-flatzone-10m",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-flatzone-10m-select@mnq",
+  "strategy": "nq-flatzone-10m-select",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-flatzone-15m@mnq",
+  "strategy": "nq-flatzone-15m",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-flatzone-15m-select@mnq",
+  "strategy": "nq-flatzone-15m-select",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-flatzone-3m@mnq",
+  "strategy": "nq-flatzone-3m",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "nq-flatzone-3m-select@mnq",
+  "strategy": "nq-flatzone-3m-select",
+  "market": "MNQ",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "dow-box-breakout@mym",
+  "strategy": "dow-box-breakout",
+  "market": "MYM",
+  "qty": [
+   3,
+   0,
+   2
+  ]
+ },
+ {
+  "id": "dow-flatzone-15m@mym",
+  "strategy": "dow-flatzone-15m",
+  "market": "MYM",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "dow-flatzone-15m-long@mym",
+  "strategy": "dow-flatzone-15m-long",
+  "market": "MYM",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "russell-box-breakout@m2k",
+  "strategy": "russell-box-breakout",
+  "market": "M2K",
+  "qty": [
+   3,
+   0,
+   1
+  ]
+ },
+ {
+  "id": "nikkei-box-breakout@nkd",
+  "strategy": "nikkei-box-breakout",
+  "market": "NKD",
+  "qty": [
+   3,
+   3,
+   1
+  ]
+ },
+ {
+  "id": "nikkei-box-breakout@nkd-2",
+  "strategy": "nikkei-box-breakout",
+  "market": "NKD",
+  "qty": [
+   3,
+   3,
+   1
+  ]
+ },
+ {
+  "id": "silver-box-breakout-15m@sil",
+  "strategy": "silver-box-breakout-15m",
+  "market": "SIL",
+  "qty": [
+   3,
+   3,
+   1
+  ]
+ },
+ {
+  "id": "nikkei-box-breakout-15m@nkd",
+  "strategy": "nikkei-box-breakout-15m",
+  "market": "NKD",
+  "qty": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "id": "dow-box-breakout-15m@mym",
+  "strategy": "dow-box-breakout-15m",
+  "market": "MYM",
+  "qty": [
+   3,
+   0,
+   1
+  ]
+ },
+ {
+  "id": "dow-box-breakout-10m@mym",
+  "strategy": "dow-box-breakout-10m",
+  "market": "MYM",
+  "qty": [
+   1,
+   0,
+   5
+  ]
+ },
+ {
+  "id": "russell-box-breakout-10m@m2k",
+  "strategy": "russell-box-breakout-10m",
+  "market": "M2K",
+  "qty": [
+   3,
+   0,
+   1
+  ]
+ },
+ {
+  "id": "nikkei-po-5m@nkd",
+  "strategy": "nikkei-po-5m",
+  "market": "NKD",
+  "qty": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "id": "nq-box-breakout@mnq",
+  "strategy": "nq-box-breakout",
+  "market": "MNQ",
+  "qty": [
+   2,
+   0,
+   1
+  ]
+ },
+ {
+  "id": "nq-po-5m@mnq",
+  "strategy": "nq-po-5m",
+  "market": "MNQ",
+  "qty": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "id": "nq-multi-touch-break@mnq",
+  "strategy": "nq-multi-touch-break",
+  "market": "MNQ",
+  "qty": [
+   1,
+   0
+  ]
+ },
+ {
+  "id": "nq-zone-bounce-reverse@mnq",
+  "strategy": "nq-zone-bounce-reverse",
+  "market": "MNQ",
+  "qty": [
+   1,
+   0
+  ]
+ },
+ {
+  "id": "es-zone-retest-reverse@mes",
+  "strategy": "es-zone-retest-reverse",
+  "market": "MES",
+  "qty": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": "sp-double-measured-v2@mes",
+  "strategy": "sp-double-measured-v2",
+  "market": "MES",
+  "qty": [
+   1,
+   2
+  ]
+ }
+]

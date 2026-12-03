@@ -114,6 +114,13 @@ class Engine:
     # ================================================================== deployments config
     def _load_cfgs(self) -> List[dict]:
         cfgs = read_json(DEPLOYMENTS)
+        start = read_json(ROOT / "config" / "deployments.default.json") if cfgs is None else None
+        if start:                                       # first start on a new machine: the shipped list, all OFF
+            cfgs = [{"id": r["id"], "strategy": r["strategy"], "market": r["market"], "qty": list(r["qty"]),
+                     "enabled": False, "stop_after_trade": False, "added": now_iso()}
+                    for r in start if r.get("strategy") in self.cards]
+            write_json(DEPLOYMENTS, cfgs)
+            return cfgs
         if cfgs is None:                                # first start: every strategy on its micro market, OFF
             cfgs = []
             for c in sorted(self.cards.values(), key=lambda c: (c["family"], c["name"])):
