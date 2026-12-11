@@ -2,6 +2,10 @@
 StockDesk: runs the stock strategies (box 10m + 15m, pole & flag 10m; each copy x its stock list) next to the futures engine, in the same
 process and with the same hub, account and practice-mode settings. Its own thread, its own lock.
 
+RETIRED (2026-12-10): replaced by the Stock Patterns desk (desk/stockpat). The three copies are always off and cannot
+be switched on again; a bot that still holds shares keeps managing them (stops, targets, trailing) until the trade
+ends, then this desk has nothing left to do. Its positions show on the Stock Patterns page.
+
 Config: state/stocks/config.json   {"copies": {"box10": {"enabled", "capital_usd"}, ...}, "stocks": [...],
                                      "max_exposure_usd": 0}
 Ownership: each bot counts only the shares its own orders filled. The broker check compares the sum of both
@@ -72,7 +76,7 @@ class StockDesk:
         def cap(k):
             v = (copies.get(k) or {}).get("capital_usd")
             return float(v) if v else None
-        out = {"copies": {k: {"enabled": bool((copies.get(k) or {}).get("enabled", False)) and cap(k) is not None,
+        out = {"copies": {k: {"enabled": False,              # retired: never opens new trades again
                               "capital_usd": cap(k)} for k in COPIES},
                # the saved list as it is (a stock taken out stays out); only a missing list gets the defaults.
                # Unknown names (not in any copy) are dropped.
@@ -107,6 +111,8 @@ class StockDesk:
         with self.lock:
             if cid not in COPIES:
                 raise KeyError(cid)
+            if on:
+                raise ValueError("These stock strategies are retired - use the Stock Patterns page")
             if on and not self.cfg["copies"][cid]["capital_usd"]:
                 raise ValueError("Enter the amount per trade first")
             self.cfg["copies"][cid]["enabled"] = bool(on)

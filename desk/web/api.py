@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -69,7 +69,22 @@ class RiskReq(BaseModel):
     usd: float
 
 
-def build(engine, stocks=None) -> FastAPI:
+class RowRiskReq(BaseModel):
+    usd: Optional[float] = None          # None = use the desk default
+
+
+class ManyReq(BaseModel):
+    ids: List[str]
+    on: bool
+
+
+class LimitsReq(BaseModel):
+    default_risk_usd: Optional[float] = None
+    max_position_usd: Optional[float] = None
+    max_exposure_usd: Optional[float] = None
+
+
+def build(engine, stocks=None, stockpat=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
@@ -186,6 +201,8 @@ def build(engine, stocks=None) -> FastAPI:
         engine.close_everything()
         if stocks is not None:
             stocks.close_all()
+        if stockpat is not None:
+            stockpat.close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- US stocks (desk/stocks)
@@ -234,6 +251,63 @@ def build(engine, stocks=None) -> FastAPI:
         _stocks().close_all()
         return {"ok": True}
 
+    # ---------------------------------------------------------------- Stock Patterns (desk/stockpat)
+    def _sp():
+        if stockpat is None:
+            raise HTTPException(503, "the Stock Patterns desk is not running")
+        return stockpat
+
+    @app.get("/api/stockpat/state")
+    def sp_state():
+        return _sp().snapshot()
+
+    @app.get("/api/stockpat/history")
+    def sp_history():
+        return {"trades": _sp().history()}
+
+    @app.get("/api/stockpat/about/{did}")
+    def sp_about(did: str):
+        return run(_sp().about, did)
+
+    @app.post("/api/stockpat/rows/{did}/enable")
+    def sp_enable(did: str, req: EnableReq):
+        if (req.mode or "after_trade") not in ("after_trade", "close_now"):
+            raise HTTPException(400, "mode must be after_trade | close_now")
+        run(_sp().set_enabled, did, req.on, req.mode or "after_trade")
+        return {"ok": True}
+
+    @app.post("/api/stockpat/rows/{did}/risk")
+    def sp_risk(did: str, req: RowRiskReq):
+        run(_sp().set_risk, did, req.usd)
+        return {"ok": True}
+
+    @app.post("/api/stockpat/enable-many")
+    def sp_many(req: ManyReq):
+        run(_sp().set_many, req.ids, req.on)
+        return {"ok": True}
+
+    @app.post("/api/stockpat/limits")
+    def sp_limits(req: LimitsReq):
+        run(_sp().set_limits, req.default_risk_usd, req.max_position_usd, req.max_exposure_usd)
+        return {"ok": True}
+
+    @app.post("/api/stockpat/positions/{did}/close")
+    def sp_close(did: str):
+        run(_sp().close_trade, did)
+        return {"ok": True}
+
+    @app.post("/api/stockpat/positions/{did}/attention")
+    def sp_attention(did: str, req: AttentionReq):
+        if req.how not in ("correct", "closed_by_hand"):
+            raise HTTPException(400, "how must be correct | closed_by_hand")
+        run(_sp().resolve_attention, did, req.how)
+        return {"ok": True}
+
+    @app.post("/api/stockpat/close-all")
+    def sp_close_all():
+        _sp().close_all()
+        return {"ok": True}
+
     @app.post("/api/reload")
     def reload():
         return {"problems": engine.reload_catalog()}
@@ -257,7 +331,11 @@ def build(engine, stocks=None) -> FastAPI:
         return FileResponse(STATIC / "history.html")
 
     @app.get("/stocks")
-    def page_stocks():
-        return FileResponse(STATIC / "stocks.html")
+    def page_stocks():                          # the old stock page: its strategies are retired
+        return RedirectResponse("/stock-patterns")
+
+    @app.get("/stock-patterns")
+    def page_stock_patterns():
+        return FileResponse(STATIC / "stockpat.html")
 
     return app

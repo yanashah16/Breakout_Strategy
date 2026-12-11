@@ -26,15 +26,38 @@ class Hub:
         self.last_ok = 0.0          # monotonic time of the last good answer
         self.last_error = ""
         self.features: Optional[set] = None   # /health "features"; None = not asked yet
+        # requests made by this client, per kind (method + path without the symbol / order key):
+        # [count, total seconds, max seconds, failures] - the Stock Patterns page and the heartbeat show them
+        self.stats: dict = {}
+        self.stats_since = time.time()
 
     # ------------------------------------------------------------------ plumbing
+    @staticmethod
+    def _kind(method: str, path: str) -> str:
+        parts = path.split("?")[0].split("/")
+        if len(parts) > 2 and parts[1] in ("bars", "orders") and parts[2] not in ("subscribe", ""):
+            parts = parts[:2] + ["*"] + parts[3:]
+        return f"{method} {'/'.join(parts)}"
+
+    def _count(self, kind: str, secs: float, ok: bool):
+        st = self.stats.setdefault(kind, [0, 0.0, 0.0, 0])
+        st[0] += 1
+        st[1] += secs
+        st[2] = max(st[2], secs)
+        if not ok:
+            st[3] += 1
+
     def _call(self, method: str, path: str, timeout: float = 10, quiet404: bool = False, **kw):
+        t0 = time.monotonic()
+        kind = self._kind(method, path)
         try:
             r = self.s.request(method, f"{self.url}{path}", timeout=timeout, **kw)
         except requests.RequestException as exc:
+            self._count(kind, time.monotonic() - t0, False)
             self.last_error = f"hub not reachable ({type(exc).__name__})"
             log.debug(f"{method} {path}: {exc}")
             return None
+        self._count(kind, time.monotonic() - t0, r.status_code == 200 or (r.status_code == 404 and quiet404))
         if r.status_code == 404 and quiet404:
             self.last_ok = time.monotonic()
             return {"_status": 404}
@@ -112,6 +135,17 @@ class Hub:
             body["trading_class"] = trading_class       # SI vs SIL: IBKR needs it (an older hub ignores it)
         res = self._call("POST", "/history", timeout=150, json=body)
         return res.get("bars") if self.ok(res) else None
+
+    def history_page(self, symbol: str, exchange: str, bar_size: str, duration: str, end: Optional[str] = None,
+                     sec_type: str = "STK", use_rth: bool = True) -> Optional[dict]:
+        """One history window ending at `end` (UTC 'YYYYMMDD-HH:MM:SS', None = now): the whole answer, so the caller
+        can check the echoed "end" (an older hub ignores it and always answers up to now). None = no answer."""
+        body = {"symbol": symbol, "exchange": exchange, "sec_type": sec_type, "currency": "USD",
+                "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": use_rth}
+        if end:
+            body["end"] = end
+        res = self._call("POST", "/history", timeout=150, json=body)
+        return res if self.ok(res) else None
 
     def month_history(self, symbol: str, exchange: str, bar_size: str, duration: str,
                       expiry: str, trading_class: Optional[str] = None) -> Optional[dict]:

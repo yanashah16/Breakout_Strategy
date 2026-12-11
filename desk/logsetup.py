@@ -315,8 +315,9 @@ class Heartbeat:
     normal log when something changes for the worse (hub / IBKR down, a market's price stale, an engine
     cycle stuck, the clock jumped = the machine slept or the process froze)."""
 
-    def __init__(self, engine, stocks, logs_dir: Path, every: float = 60.0, retention_days: int = 60):
+    def __init__(self, engine, stocks, logs_dir: Path, every: float = 60.0, retention_days: int = 60, stockpat=None):
         self.engine, self.stocks, self.every = engine, stocks, max(10.0, float(every))
+        self.stockpat = stockpat
         self.out = DailyFileHandler(logs_dir, "heartbeat", "jsonl", retention_days)
         self.running = False
         self.last_wall = None
@@ -398,6 +399,32 @@ class Heartbeat:
                                  "copies_on": [c["id"] for c in ss["copies"] if c["enabled"]]}
             except Exception as exc:  # noqa: BLE001
                 rec["stocks_error"] = repr(exc)
+        sp = self.stockpat
+        if sp is not None:
+            cyc = getattr(sp, "last_cycle_wall", 0.0) or None
+            if cyc is not None and now - cyc > 60:
+                log.error(f"STOCK PATTERNS STUCK: no cycle for {now - cyc:.0f} s - stock stops / entries are not handled")
+            got = sp.lock.acquire(timeout=5)
+            try:
+                if not got:
+                    raise TimeoutError("stock patterns desk busy for 5 s - snapshot skipped")
+                on = [d.id for d in sp.deps.values() if d.enabled]
+                rec["stockpat"] = {
+                    "cycle_age_s": None if cyc is None else round(now - cyc, 1), "on": len(on),
+                    "open": [{"id": d.id, "held": d.held, "stop": (d.trade.stop0 if d.trade else None),
+                              "px": d.trade_px, "attention": d.attention or None}
+                             for d in sp.deps.values() if d.trade or d.held],
+                    "armed": [d.id for d in sp.deps.values() if d.plans],
+                    "books": {s: {"ready": b.ready, "candles": len(b.df), "delayed": b.delayed,
+                                  "price_age_s": round(time.monotonic() - b.price_at, 0) if b.price_at else None}
+                              for s, b in sp.books.items()},
+                    "warming": sorted(sp._warming), "failed": dict(sp._failed),
+                    "errors": {d.id: d.error for d in sp.deps.values() if d.error}}
+            except Exception as exc:  # noqa: BLE001
+                rec["stockpat_error"] = repr(exc)
+            finally:
+                if got:
+                    sp.lock.release()
         self.out.write_line(json.dumps(rec, ensure_ascii=False, default=str), now)
 
     def _watch_hub(self, hub: dict, now: float):
@@ -443,11 +470,11 @@ class Heartbeat:
                 self.stale_logged.pop(sym, None)
 
 
-def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60):
+def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60, stockpat=None):
     d = _state.get("dir")
     if d is None:
         raise RuntimeError("logsetup.setup() first")
-    hb = Heartbeat(engine, stocks, d, every, retention_days)
+    hb = Heartbeat(engine, stocks, d, every, retention_days, stockpat=stockpat)
     _state["heartbeat"] = hb
     hb.start()
     log.info(f"heartbeat every {hb.every:.0f} s -> {d / 'heartbeat-<day>.jsonl'}")

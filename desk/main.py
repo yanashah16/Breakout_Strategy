@@ -38,7 +38,7 @@ def main():
     log.info(f"Pattern Desk starting - account {s.account_id}, hub {s.hub_url}, page http://{s.host}:{s.port}"
              + (" - DRY RUN (no orders are sent)" if s.dry_run else " - LIVE ORDERS"))
     reason = "normal stop"
-    stocks = engine = None
+    stocks = engine = stockpat = None
     try:
         from desk.engine import Engine
         from desk.web.api import build
@@ -52,10 +52,18 @@ def main():
         from desk.stocks.desk import StockDesk
         stocks = StockDesk(engine)
         stocks.start()
-        log.info(f"Stocks: {len(stocks.bots)} stock rows, copies on: "
-                 f"{[c for c in stocks.cfg['copies'] if stocks.enabled(c)] or 'none'}")
-        logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days)
-        app = build(engine, stocks)
+        busy = [b.id for b in stocks.bots.values() if b.busy]
+        log.info(f"Old stock strategies (retired): {len(busy)} position(s) still managed until they close"
+                 + (f": {', '.join(busy)}" if busy else ""))
+        from desk.stockpat.desk import StockPatternDesk
+        stockpat = StockPatternDesk(engine, legacy=stocks)
+        for p in stockpat.problems:
+            log.warning(f"stock patterns: {p}")
+        stockpat.start()
+        log.info(f"Stock Patterns: {len(stockpat.deps)} strategies, "
+                 f"{sum(1 for d in stockpat.deps.values() if d.enabled)} switched on")
+        logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat)
+        app = build(engine, stocks, stockpat)
         uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
     except KeyboardInterrupt:
         reason = "stopped by Ctrl+C / signal"
@@ -68,6 +76,8 @@ def main():
         raise
     finally:
         try:
+            if stockpat is not None:
+                stockpat.stop()
             if stocks is not None:
                 stocks.stop()
             if engine is not None:

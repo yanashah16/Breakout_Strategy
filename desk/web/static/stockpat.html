@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Patterns · Pattern Desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232f6fed'/%3E%3Cpath d='M4 17l5-6 4 3 5-8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css?v=5">
+  <style>
+    .sp-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 6px 0 18px; }
+    .sp-limits .field { margin: 0; }
+    .sp-data { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+    .sp-stock .group-head .btn { margin-left: 6px; }
+    .sp-stats { font-size: 12px; color: var(--muted, #667); white-space: nowrap; }
+    .sp-row .c-qty input { width: 92px; }
+    .sp-row .c-name { min-width: 0; cursor: pointer; }
+    .sp-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body data-page="stockpat">
+  <main class="page">
+    <div id="banner"></div>
+    <div class="page-head">
+      <div class="grow">
+        <h1>Stock Patterns</h1>
+        <p>Flag and flat zone strategies on US stocks, each on its own 1-15 minute chart. All of them trade from one
+          1-minute IBKR data stream per stock. Every strategy is sized by the dollar risk you set, as in the backtest. <span id="sp-sum" class="num"></span></p>
+      </div>
+    </div>
+
+    <div class="sp-limits">
+      <div class="field"><label for="sp-risk">Risk per trade ($, default for every row)</label>
+        <input id="sp-risk" type="number" min="10" step="50" placeholder="e.g. 250">
+        <div class="hint">A trade loses about this much if its first stop is hit (the backtest used $1,000). Flat zone volume breakouts risk twice this. A row can have its own amount.</div></div>
+      <div class="field"><label for="sp-maxpos">Max $ per trade (0 = no limit)</label>
+        <input id="sp-maxpos" type="number" min="0" step="5000" value="0">
+        <div class="hint">Caps the shares of one trade by their value. Tight stops can mean many shares; a capped trade risks less than the risk per trade.</div></div>
+      <div class="field"><label for="sp-maxexp">Limit for all open positions together ($, 0 = no limit)</label>
+        <input id="sp-maxexp" type="number" min="0" step="10000" value="0">
+        <div class="hint">A new trade is skipped while it would take the open stock value over this. Positions are held overnight - check your margin.</div></div>
+    </div>
+
+    <div class="tiles" id="sp-tiles"></div>
+    <div class="sp-data" id="sp-data"></div>
+
+    <div class="section-title"><h2>Open trades</h2></div>
+    <div id="sp-trades"><div class="empty">Loading…</div></div>
+
+    <div id="sp-armed-wrap" hidden>
+      <div class="section-title"><h2>Ready to enter</h2><span class="muted">stop entries armed for the current candle</span></div>
+      <div id="sp-armed"></div>
+    </div>
+
+    <div id="sp-legacy-wrap" hidden>
+      <div class="section-title"><h2>Old stock strategies · closing out</h2>
+        <span class="muted">box 10m / 15m and pole &amp; flag 10m are retired: they open no new trades, these positions are managed until their own exit</span></div>
+      <div id="sp-legacy"></div>
+    </div>
+
+    <div class="section-title"><h2>Strategies</h2></div>
+    <div class="toolbar">
+      <div class="sp-filters" id="sp-chips"></div>
+      <input class="search" id="sp-search" type="search" placeholder="Search (stock, flag, 5m…)" aria-label="Search strategies">
+    </div>
+    <div id="sp-groups"><div class="empty">Loading…</div></div>
+
+    <div class="section-title"><h2>Closed trades</h2></div>
+    <div id="sp-history"></div>
+
+    <div class="danger-zone">
+      <p><b>Emergency.</b> Switches every stock pattern strategy off and closes every position they opened. Shares you or other programs bought are never touched.</p>
+      <button class="btn danger" id="sp-panic">Close all stock pattern trades</button>
+    </div>
+    <p class="source" id="sp-foot" style="margin-top:18px"></p>
+  </main>
+  <script src="/static/stockpat.js?v=1"></script>
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>

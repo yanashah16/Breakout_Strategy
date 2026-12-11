@@ -33,40 +33,44 @@ Keep the black window open while trading. Nothing protects an open trade while P
 |---|---|
 | **Strategies** | Every strategy on one line: on/off switch, market (ES, MES …), quantity boxes, what it is doing now. Click a name to read what it does. **Add strategy** runs one on another market too (e.g. ES *and* MES). |
 | **Live** | Every open trade: entry, stop loss, target, price, profit / loss and in plain words what happens next. Below it: entries that are ready to trigger. The **Close everything** button is at the bottom. |
-| **Stocks** | The US-stock strategies (box breakout 10m + 15m, pole & flag 10m): open stock positions (entry, stop, targets, P&L, what happens next), what every stock's last candle said, closed stock trades, a limit for the total open stock value and its own emergency button. |
+| **Stock Patterns** | The 88 flag and flat zone strategies on 8 US stocks (AAPL CRM INTC MU NVDA PLTR SNDK TSLA): risk per trade and limits, on/off per strategy or per stock, which stock data is loaded, open trades (entry, stop, target, P&L, what happens next), entries armed right now, closed trades, its own emergency button. The old stock strategies' last positions are shown here too while they close out. |
 | **History** | Closed trades with their result. |
 
-### US stocks (box breakout, 10m + 15m copies)
-The **US Stocks** group at the top of the Strategies page has two rows - *Stock Box Breakout 10m* and *15m*. Each is
-one switch for all 20 stocks (NVDA AAPL TSLA META AVGO JPM AMZN GOOGL MSFT BRK.B LLY WMT ORCL V NFLX MA XOM COST JNJ HD)
-and an **Amount $** box: the fixed $ amount every trade buys, the same for every stock (empty at the start - a copy
-cannot be switched on without it). Shares = amount / price, split 1 : 1 : 4 over the three legs; rounded up when that
-stays within amount + 5 %, else down. Strong-volume breakouts trade legs 2 + 3 at 1.5x / 2x as backtested (up to
-~1.83x the amount); a reverse keeps its breakout's shares. The two copies each hold their own position per stock, so
-several open trades use several amounts. Orders are sent 09:30-16:00 New York only; positions are held overnight.
-The entry / exit rules are exactly the backtested ones (the backtest itself sized by $1,000 risk per trade).
-* Code: `desk/stocks/` - `core.py` (the rules, a port of the backtest), `bot.py` (one stock in one copy: orders, state),
-  `desk.py` (loop, broker check, API), `copies.py` (the two copies' settings). State: `state/stocks/`.
-* Tests: `python tests/test_stocks_replay.py` (live rules vs the backtest, leg by leg - 6 stocks x 2 copies identical),
-  `python tests/test_stocks_bot.py` (the bot in practice mode on real NVDA minutes, incl. a restart inside a trade).
-* TradingView: `..\nq_wae_backtest\box\pine\box_stocks.pine` (10m) and `box_stocks_15m.pine` (15m).
+### Stock Patterns (US stocks, 1-minute data only)
+The strategies of `..\nq_wae_backtest\stocks\nq5_opt` (the NQ flag / flat zone strategies optimised per stock:
+`set15_v2.pkl` = the 88 strategies of `final\PINE_FINAL`), each on its own chart timeframe (1, 2, 3, 5, 10 or 15 minutes):
+Classic / Active / Swift Flag (63) and FlatZone hi / FZ Select (25). Backtest 2016-11 -> 2026-10, $1,000 risk per trade,
+$0.005 / share + 1 cent slippage, each strategy on its own.
 
-### US stocks (pole & flag, 10m)
-A third row in the **US Stocks** group, *Stock Pole & Flag 10m*: one switch for its 19 stocks (the box list without
-BRK.B: AAPL AMZN AVGO COST GOOGL HD JNJ JPM LLY MA META MSFT NFLX NVDA ORCL TSLA V WMT XOM) and its own **Amount $**
-box (shares = amount / price, split 1 : 2 over TP1 leg + runner, rounded like the box copies). It holds its own position
-per stock, next to the box copies.
-* Entry: a pole (>= 2 ATR in <= 7 candles and >= 0.35 x the daily range) + a flag (1-15 candles) arms a buy stop
-  1 cent above the flag high for the next 10-minute candle only, only with the 60-minute trend (clock-hour candles
-  close above a rising EMA 50) and only for candles opening 10:00-15:00. The order is sent the moment the price
-  crosses the level. Shorts: strict own rules, rare.
-* Exits: stop 0.5 ATR beyond the flag; 1/3 at 3 R, then the runner's stop goes to the entry and trails 6 R behind
-  the best price. Held overnight.
-* Backtest (19 stocks, 2016-11 -> 2026-10, $1,000 risk): +$2.67M, DD $95k, net/DD 28.1, ~400 trades per stock.
-* Code: `desk/stocks/flag_core.py` (the rules, a port of the research flag backtest; `bot.py` / `desk.py` are shared
-  with the box copies). Tests: `python tests/test_stocks_flag_replay.py [SYMBOLS]` (live rules vs the backtest, leg
-  by leg) and `python tests/test_stocks_bot.py flag10` (practice mode on real NVDA minutes, incl. a restart).
-* TradingView: `..\nq_wae_backtest\patterns\flag_stocks_10m\flag_stocks_10m.pine`.
+* **One data source:** one IBKR 1-minute bar stream per stock (regular hours, like the backtest's data). Every chart
+  timeframe and every filter (15 / 30 / 60 / 120-minute EMA, Supertrend, ADX, daily range, time-of-day volume) is built
+  from those 1-minute candles by the research code itself; the stream's live price watches stops and stop entries.
+  No 5-minute, daily or quote requests.
+* **History:** the 120-minute EMA 100 needs ~3 months to settle, so a stock's first start pages back ~100 days of
+  1-minute history (10 days per request, paced under IBKR's limit: ~1-2 minutes per stock, once). Every candle is kept
+  in `data\stock_bars\<SYM>.parquet`, so later starts ask IBKR only for the gap (one request). Needs a Trading Hub
+  whose `/history` knows `end` (updated 2026-12-10) - an older hub is reported on the page.
+* **Sizing:** *Risk per trade $* (one default at the top, any row can have its own). Flags: shares = risk / (entry - stop);
+  flat zones: risk / (breakout close - stop), twice that on a strong-volume breakout - as in the backtest. Whole shares,
+  rounded down, split over the legs in the strategy's ratio. Optional caps: *Max $ per trade* and a limit for all open
+  stock positions together. Several strategies of one stock trade independently (each owns its shares, long and short
+  can net at IBKR). Orders 09:30-16:00 New York only; positions are held overnight.
+* **One difference to the backtest, on purpose:** the desk never enters a trade whose price is already past its stop
+  (a gap at the open). The flat zone backtest does, is stopped in the same minute and reverses: over 2016-2026 those
+  223 entries made -126 R and their 44 reverses +6 R, so live skips both.
+* Code: `desk/stockpat/` - `catalog.py` (the cards, from `config/stock_patterns.json`), `book.py` (the 1-minute data),
+  `deploy.py` (sizing, journal; the trading itself is the futures `Deployment` + `desk/logic`), `desk.py` (loop, broker
+  check, API). State: `state/stockpat/`. Re-import after a new research run: `python tools/import_stock_patterns.py`.
+* Tests: `python tests/replay_stockpat.py all 2025-11-01 2026-10-30 --window 15` (every strategy: live trade path vs the
+  research simulate(), signals from the live 100-day window vs the full history, and the imported settings vs the stored
+  backtest trades - 2026-12-10: 4,893 of 4,930 trades identical, the other 37 are the gap entries above),
+  `python -m pytest tests/test_stockpat.py` (data paging / cache / stream, sizing),
+  `python tests/sim_stockpat_desk.py NVDA 2026-09-01 2026-10-29` (the whole desk loop on real minutes vs the backtest).
+* TradingView: `..\nq_wae_backtest\stocks\nq5_opt\final\PINE_FINAL\<SYM>_<TF>m.pine` (one script per stock and timeframe).
+
+**Retired 2026-12-10:** the three earlier stock strategies (Stock Box Breakout 10m / 15m, Stock Pole & Flag 10m,
+`desk/stocks/`) open no new trades. A position they still hold is managed by its own rules until it closes, and is
+shown on the Stock Patterns page (with a Close button) until then.
 
 ### Quantity boxes
 * **Target** = contracts that close at the profit target.

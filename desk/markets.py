@@ -148,7 +148,9 @@ def holdable(m: Market, expiry: str, today: dt.date) -> bool:
 
 
 def label(symbol: str, expiry: str) -> str:
-    """'MES', '202612' -> 'MESZ6'."""
+    """'MES', '202612' -> 'MESZ6'. No month (a stock) -> the symbol itself."""
+    if not expiry:
+        return symbol
     return f"{symbol}{MONTH_CODES[int(expiry[4:6]) - 1]}{expiry[3]}"
 
 
