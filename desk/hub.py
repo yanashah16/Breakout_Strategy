@@ -221,8 +221,55 @@ class Hub:
 
     def submit_batch(self, batch_key: str, orders: List[dict]) -> Optional[dict]:
         """Several orders in one call; the hub places them all at once (a contract roll's two legs)."""
+        bad = self._stock_hard_cap(orders)
+        if bad:
+            log.error(f"ORDER REFUSED {batch_key}: {bad}")
+            return {"rejected": 1, "accepted": 0, "errors": {batch_key: bad}}
         return self._call("POST", "/orders", timeout=15,
                           json={"batch_key": batch_key, "algo_id": self.algo_id, "orders": orders})
+
+    # ------------------------------------------------------------------ the stock hard cap
+    # The last line before IBKR, whatever any page setting, strategy or bug says: ONE stock order is never more
+    # than HARD_STOCK_SHARES shares, and an opening stock order never more than HARD_STOCK_USD at the live price
+    # (no live price = no opening order). Futures orders are not touched.
+    HARD_STOCK_SHARES = 5_000
+    HARD_STOCK_USD = 50_000.0
+
+    def _stock_hard_cap(self, orders: List[dict]) -> str:
+        for o in orders:
+            c = o.get("contract") or {}
+            if str(c.get("sec_type", "")).upper() != "STK":
+                continue
+            q, sym = abs(int(o.get("quantity") or 0)), c.get("symbol")
+            if q > self.HARD_STOCK_SHARES:
+                return (f"{o.get('action')} {q} {sym} is more than the hard cap of {self.HARD_STOCK_SHARES:,} shares "
+                        f"per order - not sent")
+            if o.get("is_exit"):
+                continue
+            px = self._hard_cap_price(c)
+            if px is None:
+                return f"{o.get('action')} {q} {sym}: no live price to check the ${self.HARD_STOCK_USD:,.0f} cap - not sent"
+            if q * px > self.HARD_STOCK_USD:
+                return (f"{o.get('action')} {q} {sym} = ${q * px:,.0f} at {px:g} is more than the hard cap of "
+                        f"${self.HARD_STOCK_USD:,.0f} per order - not sent")
+        return ""
+
+    def _hard_cap_price(self, c: dict) -> Optional[float]:
+        """The highest live price of the stock (last / bid / ask), None = none known."""
+        try:
+            got = self.prices([c])
+        except Exception:  # noqa: BLE001
+            return None
+        q = got.get(int(c["con_id"])) if c.get("con_id") else (next(iter(got.values())) if len(got) == 1 else None)
+        v = []
+        for k in ("last", "bid", "ask", "close"):
+            try:
+                x = float((q or {}).get(k) or 0)
+            except (TypeError, ValueError):
+                continue
+            if x > 0:
+                v.append(x)
+        return max(v) if v else None
 
     def stop_order(self, key: str, contract: dict, action: str, qty: int, stop_price: float,
                    account: Optional[str] = None) -> Optional[dict]:
@@ -238,6 +285,9 @@ class Hub:
     def modify_stop(self, key: str, stop_price: Optional[float] = None,
                     qty: Optional[int] = None) -> Optional[dict]:
         """Move a working stop (new stop price and/or new total quantity). 409 = not now, ask again."""
+        if qty is not None and int(qty) > self.HARD_STOCK_SHARES:
+            log.error(f"STOP CHANGE REFUSED {key}: {qty} is more than the hard cap of {self.HARD_STOCK_SHARES:,}")
+            return {"rejected": 1, "_status": 400, "_text": f"more than the hard cap of {self.HARD_STOCK_SHARES:,}"}
         body = {"algo_id": self.algo_id}
         if stop_price is not None:
             body["stop_price"] = float(stop_price)

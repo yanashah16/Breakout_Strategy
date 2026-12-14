@@ -133,9 +133,15 @@ class StockDeployment(Deployment):
         return max(v, default=0.0)
 
     def limit_shares(self, px: float, tolerance: float = 0.0) -> Optional[int]:
-        """Most shares this strategy may hold at px under the page's limits (x (1 + tolerance)); None = no limit."""
+        """Most shares this strategy may hold at px under the page's limits (x (1 + tolerance)) and never more than
+        the hard cap (Hub.HARD_STOCK_SHARES shares / Hub.HARD_STOCK_USD $, no tolerance)."""
+        hard = self.hub.HARD_STOCK_USD if hasattr(self.hub, "HARD_STOCK_USD") else 50_000.0
+        hard_n = int(getattr(self.hub, "HARD_STOCK_SHARES", 5_000))
+        if px <= 0:
+            return 0                                   # no price: the value cannot be checked - nothing bought
+        top = min(hard_n, int(math.floor(hard / px + 1e-9)))   # the hard cap: never more, whatever the page says
         if self.desk is None:
-            return None
+            return top
         caps = []
         per = float(self.desk.cfg.get("max_position_usd") or 0)
         if per > 0:
@@ -147,10 +153,8 @@ class StockDeployment(Deployment):
             if pct > 0:                                # every strategy of this stock together
                 caps.append(tot * pct / 100 * (1 + tolerance) - self.desk.exposure(exclude=self, symbol=self.market.symbol))
         if not caps:
-            return None
-        if px <= 0:
-            return 0                                   # no price: the value cannot be checked - nothing bought
-        return max(0, int(math.floor(min(caps) / px + 1e-9)))
+            return top
+        return max(0, min(top, int(math.floor(min(caps) / px + 1e-9))))
 
     def _keep(self, n: int):
         """Cut the trade to n shares (leg 1 first, like a partial fill). n = 0 before any fill drops the trade."""
@@ -194,6 +198,19 @@ class StockDeployment(Deployment):
         if not self.trade:
             return 0
         return int(math.copysign(keep - abs(self.held), delta))
+
+    def order_guard(self, delta: int, reducing: bool) -> int:
+        """Last look at every order: a closing order is never bigger than the shares held (it cannot flip into a
+        new position); an opening one never more than the hard cap at the worst known price."""
+        if reducing:
+            if self.held == 0 or delta * self.held > 0:
+                return 0
+            return int(math.copysign(min(abs(delta), abs(self.held)), delta))
+        m = self.limit_shares(self._worst_px())
+        if abs(self.held) + abs(delta) > m:
+            self._limit_event(f"order of {abs(delta)} shares refused: over the hard cap")
+            return 0
+        return delta
 
     def _filled(self, filled: int, avg, status: str):
         o = self.order or {}

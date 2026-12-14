@@ -160,7 +160,7 @@ def first(prefix, engine):
 
 def test_flag_sizing_risks_the_amount():
     d = dep(first("tsla", "patterns"), Desk())
-    d._plan = plan(400.0, 398.0)
+    d._plan = plan(40.0, 38.0)                            # $40 stock: 500 shares = $20,000, under the hard cap
     q = d.risk_qty(d.leg_qty(False), 2.0)
     assert sum(q) == 500                                  # $1,000 / $2 per share
     w = d.logic.leg_qty(False)
@@ -170,9 +170,9 @@ def test_flag_sizing_risks_the_amount():
 
 def test_flatzone_sizing_and_volume_boost():
     d = dep(first("tsla", "flatzone"), Desk())
-    d._plan = plan(400.0, 397.0)                          # breakout close 400, stop 397: $3 risk per share
+    d._plan = plan(40.0, 37.0)                            # breakout close 40, stop 37: $3 risk per share
     assert sum(d.risk_qty(d.leg_qty(False), 3.5)) == 333  # research: risk_usd / (close - stop), not the fill
-    d._plan = plan(400.0, 397.0, boost=True)
+    d._plan = plan(40.0, 37.0, boost=True)
     assert sum(d.risk_qty(d.leg_qty(True), 3.5)) == 666   # x vol_mult (2)
 
 
@@ -183,6 +183,32 @@ def test_caps():
     d = dep(first("tsla", "patterns"), Desk(exp=100_000, used=90_000))
     d._plan = plan(400.0, 398.0)
     assert sum(d.risk_qty(d.leg_qty(False), 2.0)) == 25  # cut to the $10,000 left in the total
+
+
+def test_hard_cap_whatever_the_page_says():
+    """No page limit, a stop 1 cent away: the risk wants 100,000 shares - the hard cap allows $50,000 / 5,000 shares."""
+    d = dep(first("tsla", "patterns"), Desk())
+    d._plan = plan(400.0, 399.99)
+    assert sum(d.risk_qty(d.leg_qty(False), 0.01)) == 125         # $50,000 / $400
+    d._plan = plan(5.0, 4.99)
+    assert sum(d.risk_qty(d.leg_qty(False), 0.01)) == 5_000       # $5 stock: 5,000 shares ($25,000)
+
+
+def test_hub_refuses_big_stock_orders():
+    from desk.hub import Hub
+    h = Hub("http://127.0.0.1:9", "", "algo", "DU1")
+    h.prices = lambda cs: {1: {"last": 400.0, "bid": 399.9, "ask": 400.1}}
+    stk = {"symbol": "TSLA", "sec_type": "STK", "con_id": 1}
+    assert "5,000 shares" in h.submit("k", stk, "BUY", 1_000_000, False)["errors"]["k"]
+    assert "$50,000" in h.submit("k", stk, "BUY", 200, False)["errors"]["k"]            # 200 x $400.1 = $80k
+    assert "5,000 shares" in h.submit("k", stk, "SELL", 6_000, True)["errors"]["k"]     # a close too
+    h.prices = lambda cs: {}
+    assert "no live price" in h.submit("k", stk, "BUY", 10, False)["errors"]["k"]
+    h.prices = lambda cs: {1: {"last": 400.0}}
+    sent = []
+    h._call = lambda *a, **k: sent.append(k["json"]) or {"accepted": 1}
+    assert h.submit("k", stk, "BUY", 100, False) == {"accepted": 1} and sent        # $40,000: goes out
+    assert h.submit("k", {"symbol": "ES", "sec_type": "FUT"}, "BUY", 9_999, False) == {"accepted": 1}  # futures untouched
 
 
 def test_exposure_counts_entries_not_filled_yet():

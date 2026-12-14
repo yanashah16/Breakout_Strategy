@@ -32,9 +32,9 @@
       <div class="field"><label for="sp-risk">Risk per trade ($, default for every row)</label>
         <input id="sp-risk" type="number" min="10" step="50" placeholder="e.g. 250">
         <div class="hint">A trade loses about this much if its first stop is hit (the backtest used $1,000). Flat zone volume breakouts risk twice this. A row can have its own amount.</div></div>
-      <div class="field"><label for="sp-maxpos">Max $ per trade (0 = no limit)</label>
-        <input id="sp-maxpos" type="number" min="0" step="5000" value="0">
-        <div class="hint">Caps the shares of ONE strategy's trade by their value. Every strategy that is on can hold this much at the same time - use the limit for all open positions to cap the total. A capped trade risks less than the risk per trade.</div></div>
+      <div class="field"><label for="sp-maxpos">Max $ per trade (empty = $10,000)</label>
+        <input id="sp-maxpos" type="number" min="0" step="5000" value="10000">
+        <div class="hint">Caps the shares of ONE strategy's trade by their value. Every strategy that is on can hold this much at the same time - use the limit for all open positions to cap the total. A capped trade risks less than the risk per trade. Hard cap on top of everything: one order is never more than 5,000 shares or $50,000.</div></div>
       <div class="field"><label for="sp-maxexp">Limit for all open positions together ($, 0 = no limit)</label>
         <input id="sp-maxexp" type="number" min="0" step="10000" value="0">
         <div class="hint">A new trade is cut or skipped while it would take the open stock value over this. Positions are held overnight - check your margin.</div></div>

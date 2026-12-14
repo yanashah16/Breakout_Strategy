@@ -306,7 +306,7 @@ async function spSaveLimit(el, key) {
     await api("/api/stockpat/limits", { method: "POST", body: { [key]: v } });
     delete el.dataset.dirty;
     toast(key === "default_risk_usd" ? (v ? `Every row without its own amount now risks ${usd0(v)} per trade (from its next trade)` : "Default risk cleared")
-      : key === "max_position_usd" ? (v ? `One trade buys at most ${money(v, false)} of stock` : "No cap per trade")
+      : key === "max_position_usd" ? `One trade buys at most ${money(v || 10000, false)} of stock`
       : key === "max_stock_pct" ? (v ? `One stock holds at most ${v}% of the total limit` : "No limit per stock")
       : (v ? `New trades are skipped while the open positions would be worth more than ${money(v, false)}` : "No limit on the open stock value"));
     spPoll();

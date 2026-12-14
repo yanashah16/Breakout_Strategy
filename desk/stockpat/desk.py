@@ -15,6 +15,8 @@ Config: state/stockpat/config.json
   {"rows": {id: {"enabled": bool, "risk_usd": float|null}}, "default_risk_usd": float|null,
    "max_position_usd": float, "max_exposure_usd": float, "max_stock_pct": float}
   max_stock_pct: all the strategies of ONE stock together hold at most this % of max_exposure_usd (default 50)
+  default_risk_usd / max_position_usd: empty or 0 = $10,000 (DEFAULT_USD). On top of every setting, one stock order
+  is never more than 5,000 shares or $50,000 (desk/hub.py HARD_STOCK_SHARES / HARD_STOCK_USD).
 """
 from __future__ import annotations
 
@@ -39,6 +41,7 @@ from desk.store import read_json, read_jsonl, write_json
 
 log = logging.getLogger("desk.stockpat")
 CONFIG = DIR / "config.json"
+DEFAULT_USD = 10_000.0        # empty "risk per trade" / "max $ per trade" = this (a value set on the page is kept)
 
 
 def now_ny() -> dt.datetime:
@@ -82,8 +85,8 @@ class StockPatternDesk:
         out = {"rows": {k: {"enabled": bool((rows.get(k) or {}).get("enabled")),
                             "risk_usd": (float(rows[k]["risk_usd"]) if (rows.get(k) or {}).get("risk_usd") else None)}
                         for k in self.cards},
-               "default_risk_usd": float(c["default_risk_usd"]) if c.get("default_risk_usd") else None,
-               "max_position_usd": float(c.get("max_position_usd") or 0),
+               "default_risk_usd": float(c["default_risk_usd"]) if c.get("default_risk_usd") else DEFAULT_USD,
+               "max_position_usd": float(c.get("max_position_usd") or 0) or DEFAULT_USD,
                "max_exposure_usd": float(c.get("max_exposure_usd") or 0),
                "max_stock_pct": float(c["max_stock_pct"]) if c.get("max_stock_pct") is not None else 50.0}
         write_json(CONFIG, out)
@@ -180,11 +183,11 @@ class StockPatternDesk:
                 v = float(default_risk_usd)
                 if v and not 10 <= v <= 100_000:
                     raise ValueError("the risk per trade must be between $10 and $100,000")
-                self.cfg["default_risk_usd"] = v or None
+                self.cfg["default_risk_usd"] = v or DEFAULT_USD
             if max_position_usd is not None:
                 if float(max_position_usd) < 0:
-                    raise ValueError("the limit cannot be negative (0 = no limit)")
-                self.cfg["max_position_usd"] = float(max_position_usd)
+                    raise ValueError("the limit cannot be negative")
+                self.cfg["max_position_usd"] = float(max_position_usd) or DEFAULT_USD   # never "no limit"
             if max_exposure_usd is not None:
                 if float(max_exposure_usd) < 0:
                     raise ValueError("the limit cannot be negative (0 = no limit)")

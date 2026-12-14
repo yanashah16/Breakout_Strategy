@@ -642,6 +642,9 @@ class Deployment:
             delta = self.opening_check(delta)            # last look at the limits before anything is bought
             if not delta:
                 return
+        delta = self.order_guard(delta, reducing)
+        if not delta:
+            return
         word = "close" if reducing else "open"
         acct = self.trade_account
         key = self.hub.order_key(f"{self.id}_{word}_{uuid.uuid4().hex[:8]}", acct)
@@ -687,6 +690,10 @@ class Deployment:
             self._poll()
             if not self.order and self.trade and self.meta.get("reverse") and self.meta.get("entry_fill") is None:
                 self.sync()                                # practice mode: the reverse entry right after its close
+
+    def order_guard(self, delta: int, reducing: bool) -> int:
+        """Last look at every order (0 = send nothing). The futures desk sends it as it is; the stock desk overrides it."""
+        return delta
 
     def opening_check(self, delta: int) -> int:
         """Right before an opening order goes out: how much of `delta` may be bought now (0 = nothing).
