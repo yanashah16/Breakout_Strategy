@@ -34,10 +34,13 @@
         <div class="hint">A trade loses about this much if its first stop is hit (the backtest used $1,000). Flat zone volume breakouts risk twice this. A row can have its own amount.</div></div>
       <div class="field"><label for="sp-maxpos">Max $ per trade (0 = no limit)</label>
         <input id="sp-maxpos" type="number" min="0" step="5000" value="0">
-        <div class="hint">Caps the shares of one trade by their value. Tight stops can mean many shares; a capped trade risks less than the risk per trade.</div></div>
+        <div class="hint">Caps the shares of ONE strategy's trade by their value. Every strategy that is on can hold this much at the same time - use the limit for all open positions to cap the total. A capped trade risks less than the risk per trade.</div></div>
       <div class="field"><label for="sp-maxexp">Limit for all open positions together ($, 0 = no limit)</label>
         <input id="sp-maxexp" type="number" min="0" step="10000" value="0">
-        <div class="hint">A new trade is skipped while it would take the open stock value over this. Positions are held overnight - check your margin.</div></div>
+        <div class="hint">A new trade is cut or skipped while it would take the open stock value over this. Positions are held overnight - check your margin.</div></div>
+      <div class="field"><label for="sp-maxstock">Most of that limit in one stock (%, 0 = no limit)</label>
+        <input id="sp-maxstock" type="number" min="0" max="100" step="5" value="50">
+        <div class="hint">All the strategies of one stock together never hold more than this share of the limit above. Needs the limit above.</div></div>
     </div>
 
     <div class="tiles" id="sp-tiles"></div>

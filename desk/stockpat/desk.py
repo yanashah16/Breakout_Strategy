@@ -13,7 +13,8 @@ Each cycle (tick_seconds):
 
 Config: state/stockpat/config.json
   {"rows": {id: {"enabled": bool, "risk_usd": float|null}}, "default_risk_usd": float|null,
-   "max_position_usd": float, "max_exposure_usd": float}
+   "max_position_usd": float, "max_exposure_usd": float, "max_stock_pct": float}
+  max_stock_pct: all the strategies of ONE stock together hold at most this % of max_exposure_usd (default 50)
 """
 from __future__ import annotations
 
@@ -83,7 +84,8 @@ class StockPatternDesk:
                         for k in self.cards},
                "default_risk_usd": float(c["default_risk_usd"]) if c.get("default_risk_usd") else None,
                "max_position_usd": float(c.get("max_position_usd") or 0),
-               "max_exposure_usd": float(c.get("max_exposure_usd") or 0)}
+               "max_exposure_usd": float(c.get("max_exposure_usd") or 0),
+               "max_stock_pct": float(c["max_stock_pct"]) if c.get("max_stock_pct") is not None else 50.0}
         write_json(CONFIG, out)
         return out
 
@@ -104,19 +106,27 @@ class StockPatternDesk:
     def account(self) -> str:
         return self.engine.s.account_id
 
-    def room(self, notional: float) -> bool:
+    def room(self, notional: float, exclude=None) -> bool:
         cap = float(self.cfg.get("max_exposure_usd") or 0)
         if cap <= 0:
             return True
-        return self.exposure() + notional <= cap
+        return self.exposure(exclude) + notional <= cap
 
-    def exposure(self) -> float:
+    def exposure(self, exclude=None, symbol: Optional[str] = None) -> float:
+        """$ value of every stock position, counting trades whose entry order has not filled yet: many strategies
+        can enter on the same candle close, and each must see the others' shares before they fill.
+        exclude: one deployment left out (the one asking how much room is left for itself); symbol: one stock only."""
         tot = 0.0
         for d in self.deps.values():
-            if d.held:
+            if d is exclude or (symbol is not None and d.market.symbol != symbol):
+                continue
+            want = d.target() if d.trade and d.trade.is_open else 0
+            n = max(abs(d.held), abs(want))
+            if n:
                 b = self.books.get(d.market.symbol)
-                px = (b.current_price if b else None) or (d.meta or {}).get("entry_fill") or 0.0
-                tot += abs(d.held) * float(px)
+                m = d.meta or {}
+                px = (b.current_price if b else None) or m.get("entry_fill") or m.get("trigger") or 0.0
+                tot += n * float(px)
         return tot
 
     # ================================================================== controls (API)
@@ -164,7 +174,7 @@ class StockPatternDesk:
             self.deps[did].cfg["risk_usd"] = v
             self.save_cfg()
 
-    def set_limits(self, default_risk_usd=None, max_position_usd=None, max_exposure_usd=None):
+    def set_limits(self, default_risk_usd=None, max_position_usd=None, max_exposure_usd=None, max_stock_pct=None):
         with self.lock:
             if default_risk_usd is not None:
                 v = float(default_risk_usd)
@@ -179,6 +189,10 @@ class StockPatternDesk:
                 if float(max_exposure_usd) < 0:
                     raise ValueError("the limit cannot be negative (0 = no limit)")
                 self.cfg["max_exposure_usd"] = float(max_exposure_usd)
+            if max_stock_pct is not None:
+                if not 0 <= float(max_stock_pct) <= 100:
+                    raise ValueError("the share of one stock must be between 0 and 100 % (0 = no limit)")
+                self.cfg["max_stock_pct"] = float(max_stock_pct)
             self.save_cfg()
 
     def close_trade(self, did: str):
@@ -519,7 +533,8 @@ class StockPatternDesk:
                     "bar_close_ms_max": round(self.perf["close_max"] * 1000, 1), "bar_closes": self.perf["closes"]}
             return {"rows": rows, "positions": pos, "armed": armed, "books": books, "legacy": legacy,
                     "api": api, "api_minutes": round(mins, 1), "perf": perf,
-                    "settings": {k: self.cfg[k] for k in ("default_risk_usd", "max_position_usd", "max_exposure_usd")},
+                    "settings": {k: self.cfg[k] for k in ("default_risk_usd", "max_position_usd", "max_exposure_usd",
+                                                              "max_stock_pct")},
                     "exposure": round(self.exposure(), 2), "account": self.account, "dry_run": self.s.dry_run,
                     "problems": self.problems}
 

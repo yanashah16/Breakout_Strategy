@@ -82,6 +82,7 @@ class LimitsReq(BaseModel):
     default_risk_usd: Optional[float] = None
     max_position_usd: Optional[float] = None
     max_exposure_usd: Optional[float] = None
+    max_stock_pct: Optional[float] = None
 
 
 def build(engine, stocks=None, stockpat=None) -> FastAPI:
@@ -288,7 +289,7 @@ def build(engine, stocks=None, stockpat=None) -> FastAPI:
 
     @app.post("/api/stockpat/limits")
     def sp_limits(req: LimitsReq):
-        run(_sp().set_limits, req.default_risk_usd, req.max_position_usd, req.max_exposure_usd)
+        run(_sp().set_limits, req.default_risk_usd, req.max_position_usd, req.max_exposure_usd, req.max_stock_pct)
         return {"ok": True}
 
     @app.post("/api/stockpat/positions/{did}/close")

@@ -98,16 +98,128 @@ class StockDeployment(Deployment):
             return False                           # 15-minute delayed data: no new trades
         return self.risk_usd > 0
 
-    # ------------------------------------------------------------------ sizing
+    # ------------------------------------------------------------------ sizing and the $ limits
+    # The limits set on the Stock Patterns page (max $ per trade, all open positions together, and the % of that
+    # total ONE stock may take - all strategies of the stock together) are enforced at three points:
+    #   1. sizing    the shares are cut to fit the limits at the worst price known (entry, signal, live)
+    #   2. sending   right before an opening order goes out (also a stop-and-reverse, which is not sized
+    #                again): the shares are cut to fit at the live price; nothing fits = no order
+    #   3. filled    if the fill itself (slippage, gap) puts the position more than LIMIT_TOLERANCE over a
+    #                limit, the extra shares are sold at once, back down to the limit
+    LIMIT_TOLERANCE = 0.15
+
     def _enter(self, p: Plan, px: float, when: str, contract: tuple):
-        self._plan = p
+        self._plan, self._entry_px = p, px
         try:
             super()._enter(p, px, when, contract)
         finally:
-            self._plan = None
+            self._plan = self._entry_px = None
+
+    def _worst_px(self) -> float:
+        """The highest price the shares may cost now: the limits are checked at it."""
+        b = self.desk.books.get(self.market.symbol) if self.desk is not None else None
+        p = getattr(self, "_plan", None)
+        c = [getattr(self, "_entry_px", None), p.level if p is not None else None, self.signal_px, self.trade_px,
+             b.current_price if b is not None else None, (self.meta or {}).get("trigger"),
+             self.trade.entry if self.trade else None]
+        v = []
+        for x in c:
+            try:
+                x = float(x)
+            except (TypeError, ValueError):
+                continue
+            if x > 0 and not math.isnan(x):
+                v.append(x)
+        return max(v, default=0.0)
+
+    def limit_shares(self, px: float, tolerance: float = 0.0) -> Optional[int]:
+        """Most shares this strategy may hold at px under the page's limits (x (1 + tolerance)); None = no limit."""
+        if self.desk is None:
+            return None
+        caps = []
+        per = float(self.desk.cfg.get("max_position_usd") or 0)
+        if per > 0:
+            caps.append(per * (1 + tolerance))
+        tot = float(self.desk.cfg.get("max_exposure_usd") or 0)
+        if tot > 0:
+            caps.append(tot * (1 + tolerance) - self.desk.exposure(exclude=self))
+            pct = float(self.desk.cfg.get("max_stock_pct") or 0)
+            if pct > 0:                                # every strategy of this stock together
+                caps.append(tot * pct / 100 * (1 + tolerance) - self.desk.exposure(exclude=self, symbol=self.market.symbol))
+        if not caps:
+            return None
+        if px <= 0:
+            return 0                                   # no price: the value cannot be checked - nothing bought
+        return max(0, int(math.floor(min(caps) / px + 1e-9)))
+
+    def _keep(self, n: int):
+        """Cut the trade to n shares (leg 1 first, like a partial fill). n = 0 before any fill drops the trade."""
+        tr = self.trade
+        left, nq = n, []
+        for qk in tr.q:
+            take = min(qk, left)
+            nq.append(take)
+            left -= take
+        tr.q = nq
+        tr.open = [o and qk > 0 for o, qk in zip(tr.open, nq)]
+        self.meta["qty"] = list(nq)
+        if n == 0 and self.held == 0:
+            self.trade = None
+            self.meta = {}
+            self.pos_con_id = self.pos_expiry = self.pos_account = None
+
+    def _limit_event(self, text: str):
+        log.warning(f"[{self.id}] {text}")
+        try:
+            self.notify(f"Stock Patterns {self.name}: {text}", "warn")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def opening_check(self, delta: int) -> int:
+        """2. right before the opening order: never send more than the limits allow at the live price."""
+        if not self.trade:
+            return 0
+        px = self._worst_px()
+        m = self.limit_shares(px)
+        want = abs(self.held) + abs(delta)
+        if m is None or want <= m:
+            return delta
+        keep = max(m, abs(self.held))
+        if keep == 0:
+            self._limit_event(f"entry of {want} shares (${want * px:,.0f} at {px:g}) SKIPPED - over the $ limit")
+        else:
+            self._limit_event(f"entry cut from {want} to {keep} shares (${keep * px:,.0f} at {px:g}) by the $ limit")
+        self._keep(keep)
+        self.save()
+        if not self.trade:
+            return 0
+        return int(math.copysign(keep - abs(self.held), delta))
+
+    def _filled(self, filled: int, avg, status: str):
+        o = self.order or {}
+        super()._filled(filled, avg, status)
+        if o.get("opening") and filled and avg and self.trade and self.trade.is_open and self.held:
+            self._trim_after_fill(float(avg))
+
+    def _trim_after_fill(self, px: float):
+        """3. the fill put the position more than LIMIT_TOLERANCE over a limit: sell the extra shares now."""
+        n = abs(self.held)
+        hard = self.limit_shares(px, self.LIMIT_TOLERANCE)
+        if hard is None or n <= hard:
+            return
+        keep = min(n, self.limit_shares(px))
+        extra = n - keep
+        self._limit_event(f"filled {n} shares at {px:g} = ${n * px:,.0f}, more than {self.LIMIT_TOLERANCE:.0%} over "
+                          f"the $ limit - selling {extra} back down to {keep}")
+        self._keep(keep)
+        self.meta["limit_trim"] = int(self.meta.get("limit_trim") or 0) + extra
+        self.pending_exits.append({"leg": 0, "reason": "limit", "level": px, "time": self.now().isoformat(),
+                                   "qty": extra})
+        self.save()
 
     def risk_qty(self, q: List[int], risk_pts: float) -> List[int]:
-        """Shares per leg. q = the strategy's leg ratio (x2 on a flat zone volume boost)."""
+        """Shares per leg. q = the strategy's leg ratio (x2 on a flat zone volume boost).
+        1. sizing: cut to fit the page's $ limits at the worst price known."""
         p = getattr(self, "_plan", None)
         if self.card.get("engine") == "flatzone" and p is not None:
             # research: size = risk_usd / (units x rk), rk = breakout close - stop, x vol_mult on a boost
@@ -117,18 +229,22 @@ class StockDeployment(Deployment):
             n = math.floor(self.risk_usd * mult / rk + 1e-9) if rk > 0 else 0
         else:
             n = math.floor(self.risk_usd / risk_pts + 1e-9) if risk_pts > 0 else 0
-        px = float(p.level) if p is not None else (self.signal_px or 0.0)
+        px = self._worst_px()
         cap = float(self.desk.cfg.get("max_position_usd") or 0) if self.desk is not None else 0.0
-        if cap > 0 and px > 0 and n * px > cap:
-            m = int(math.floor(cap / px))
+        if cap > 0 and n * px > cap:
+            m = int(math.floor(cap / px)) if px > 0 else 0
             log.info(f"[{self.id}] {n} shares (${n * px:,.0f}) capped at {m} by the max ${cap:,.0f} per trade")
             n = m
         if n < 1:
             log.info(f"[{self.id}] skipped: not even 1 share fits the ${self.risk_usd:,.0f} risk / ${cap:,.0f} cap")
             return [0, 0]
-        if self.desk is not None and not self.desk.room(n * px):
-            log.info(f"[{self.id}] skipped: {n} shares (${n * px:,.0f}) would take the open stock value over the limit")
-            return [0, 0]
+        m = self.limit_shares(px)                      # the total and the share of this stock
+        if m is not None and n > m:
+            if m < 1:
+                log.info(f"[{self.id}] skipped: {n} shares (${n * px:,.0f}) - no room left in the total / this stock")
+                return [0, 0]
+            log.info(f"[{self.id}] {n} shares cut to {m} (${m * px:,.0f}) by the total / per-stock limit")
+            n = m
         w = [max(0.0, float(x)) for x in q]
         if w[0] and w[1]:
             raw = [n * w[0] / sum(w), n * w[1] / sum(w)]
@@ -150,7 +266,7 @@ class StockDeployment(Deployment):
             legs.append({"leg": e["leg"], "qty": e["qty"], "reason": e["reason"], "level": e["level"],
                          "fill": fill, "time": e.get("time")})
         main = max(legs, key=lambda x: x["leg"])["reason"] if legs else "manual"
-        shares = sum(m.get("qty") or tr.q)
+        shares = sum(m.get("qty") or tr.q) + int(m.get("limit_trim") or 0)
         exit_px = None
         q_out = sum(x["qty"] for x in legs if x.get("fill") is not None)
         if q_out:

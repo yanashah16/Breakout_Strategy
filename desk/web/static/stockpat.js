@@ -219,7 +219,7 @@ function renderStockpat() {
   if (!$("#sp-chips").children.length) spChips();
   spGroups();
   spHistory();
-  for (const [id, key] of [["#sp-risk", "default_risk_usd"], ["#sp-maxpos", "max_position_usd"], ["#sp-maxexp", "max_exposure_usd"]]) {
+  for (const [id, key] of [["#sp-risk", "default_risk_usd"], ["#sp-maxpos", "max_position_usd"], ["#sp-maxexp", "max_exposure_usd"], ["#sp-maxstock", "max_stock_pct"]]) {
     const el = $(id);
     if (document.activeElement !== el && !el.dataset.dirty) el.value = s.settings[key] || (key === "default_risk_usd" ? "" : 0);
   }
@@ -307,6 +307,7 @@ async function spSaveLimit(el, key) {
     delete el.dataset.dirty;
     toast(key === "default_risk_usd" ? (v ? `Every row without its own amount now risks ${usd0(v)} per trade (from its next trade)` : "Default risk cleared")
       : key === "max_position_usd" ? (v ? `One trade buys at most ${money(v, false)} of stock` : "No cap per trade")
+      : key === "max_stock_pct" ? (v ? `One stock holds at most ${v}% of the total limit` : "No limit per stock")
       : (v ? `New trades are skipped while the open positions would be worth more than ${money(v, false)}` : "No limit on the open stock value"));
     spPoll();
   } catch (e) { toast(e.message, true); delete el.dataset.dirty; }
@@ -363,7 +364,7 @@ async function spLoadHistory() {
 }
 
 function initStockpat() {
-  for (const [id, key] of [["#sp-risk", "default_risk_usd"], ["#sp-maxpos", "max_position_usd"], ["#sp-maxexp", "max_exposure_usd"]]) {
+  for (const [id, key] of [["#sp-risk", "default_risk_usd"], ["#sp-maxpos", "max_position_usd"], ["#sp-maxexp", "max_exposure_usd"], ["#sp-maxstock", "max_stock_pct"]]) {
     const el = $(id);
     el.addEventListener("input", () => (el.dataset.dirty = "1"));
     el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); });
