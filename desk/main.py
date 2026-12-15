@@ -38,7 +38,7 @@ def main():
     log.info(f"Pattern Desk starting - account {s.account_id}, hub {s.hub_url}, page http://{s.host}:{s.port}"
              + (" - DRY RUN (no orders are sent)" if s.dry_run else " - LIVE ORDERS"))
     reason = "normal stop"
-    stocks = engine = stockpat = None
+    stocks = engine = stockpat = premium = None
     try:
         from desk.engine import Engine
         from desk.web.api import build
@@ -62,8 +62,16 @@ def main():
         stockpat.start()
         log.info(f"Stock Patterns: {len(stockpat.deps)} strategies, "
                  f"{sum(1 for d in stockpat.deps.values() if d.enabled)} switched on")
-        logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat)
-        app = build(engine, stocks, stockpat)
+        from desk.premium.desk import PremiumDesk
+        premium = PremiumDesk(engine)
+        for p in premium.problems:
+            log.warning(f"premium breakout: {p}")
+        premium.start()
+        log.info(f"Premium Breakout: {len(premium.bots)} instance(s), "
+                 f"{sum(1 for b in premium.bots.values() if b.cfg['enabled'])} switched on")
+        logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat,
+                                 premium=premium)
+        app = build(engine, stocks, stockpat, premium)
         uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
     except KeyboardInterrupt:
         reason = "stopped by Ctrl+C / signal"
@@ -76,6 +84,8 @@ def main():
         raise
     finally:
         try:
+            if premium is not None:
+                premium.stop()
             if stockpat is not None:
                 stockpat.stop()
             if stocks is not None:

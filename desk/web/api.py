@@ -85,7 +85,7 @@ class LimitsReq(BaseModel):
     max_stock_pct: Optional[float] = None
 
 
-def build(engine, stocks=None, stockpat=None) -> FastAPI:
+def build(engine, stocks=None, stockpat=None, premium=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
@@ -204,6 +204,8 @@ def build(engine, stocks=None, stockpat=None) -> FastAPI:
             stocks.close_all()
         if stockpat is not None:
             stockpat.close_all()
+        if premium is not None:
+            premium.close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- US stocks (desk/stocks)
@@ -309,6 +311,57 @@ def build(engine, stocks=None, stockpat=None) -> FastAPI:
         _sp().close_all()
         return {"ok": True}
 
+    # ---------------------------------------------------------------- Premium Breakout (desk/premium)
+    def _pb():
+        if premium is None:
+            raise HTTPException(503, "Premium Breakout is not running")
+        return premium
+
+    @app.get("/api/premium/state")
+    def pb_state():
+        return _pb().snapshot()
+
+    @app.get("/api/premium/history")
+    def pb_history():
+        return {"trades": _pb().history()}
+
+    @app.post("/api/premium/rows")
+    def pb_add(cfg: dict):
+        return {"id": run(_pb().add, cfg)}
+
+    @app.post("/api/premium/rows/{bid}")
+    def pb_edit(bid: str, cfg: dict):
+        return {"ok": True, "message": run(_pb().edit, bid, cfg)}
+
+    @app.delete("/api/premium/rows/{bid}")
+    def pb_remove(bid: str):
+        run(_pb().remove, bid)
+        return {"ok": True}
+
+    @app.post("/api/premium/rows/{bid}/enable")
+    def pb_enable(bid: str, req: EnableReq):
+        if (req.mode or "after_trade") not in ("after_trade", "close_now"):
+            raise HTTPException(400, "mode must be after_trade | close_now")
+        run(_pb().set_enabled, bid, req.on, req.mode or "after_trade")
+        return {"ok": True}
+
+    @app.post("/api/premium/rows/{bid}/close")
+    def pb_close(bid: str):
+        run(_pb().close_trade, bid)
+        return {"ok": True}
+
+    @app.post("/api/premium/rows/{bid}/attention")
+    def pb_attention(bid: str, req: AttentionReq):
+        if req.how not in ("correct", "closed_by_hand"):
+            raise HTTPException(400, "how must be correct | closed_by_hand")
+        run(_pb().resolve_attention, bid, req.how)
+        return {"ok": True}
+
+    @app.post("/api/premium/close-all")
+    def pb_close_all():
+        _pb().close_all()
+        return {"ok": True}
+
     @app.post("/api/reload")
     def reload():
         return {"problems": engine.reload_catalog()}
@@ -338,5 +391,9 @@ def build(engine, stocks=None, stockpat=None) -> FastAPI:
     @app.get("/stock-patterns")
     def page_stock_patterns():
         return FileResponse(STATIC / "stockpat.html")
+
+    @app.get("/premium-breakout")
+    def page_premium():
+        return FileResponse(STATIC / "premium.html")
 
     return app
