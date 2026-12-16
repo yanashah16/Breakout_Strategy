@@ -315,9 +315,11 @@ class Heartbeat:
     normal log when something changes for the worse (hub / IBKR down, a market's price stale, an engine
     cycle stuck, the clock jumped = the machine slept or the process froze)."""
 
-    def __init__(self, engine, stocks, logs_dir: Path, every: float = 60.0, retention_days: int = 60, stockpat=None):
+    def __init__(self, engine, stocks, logs_dir: Path, every: float = 60.0, retention_days: int = 60, stockpat=None,
+                 premium=None):
         self.engine, self.stocks, self.every = engine, stocks, max(10.0, float(every))
         self.stockpat = stockpat
+        self.premium = premium
         self.out = DailyFileHandler(logs_dir, "heartbeat", "jsonl", retention_days)
         self.running = False
         self.last_wall = None
@@ -425,6 +427,25 @@ class Heartbeat:
             finally:
                 if got:
                     sp.lock.release()
+        pr = self.premium
+        if pr is not None:
+            cyc = pr.last_cycle_wall or None
+            if cyc is not None and now - cyc > 60:
+                log.error(f"PREMIUM BREAKOUT STUCK: no cycle for {now - cyc:.0f} s - stops / entries are not handled")
+            got = pr.lock.acquire(timeout=5)
+            try:
+                if not got:
+                    raise TimeoutError("premium breakout busy for 5 s - snapshot skipped")
+                ss = pr.snapshot()
+                rec["premium"] = {"hub": ss["hub"], "feeds": ss["feeds"],
+                                  "rows": [{"id": r["id"], "on": r["enabled"], "status": r["status"]["text"],
+                                            "pos": r["pos"], "sides": r["sides"], "attention": r["attention"] or None,
+                                            "error": r["error"] or None} for r in ss["rows"]]}
+            except Exception as exc:  # noqa: BLE001
+                rec["premium_error"] = repr(exc)
+            finally:
+                if got:
+                    pr.lock.release()
         self.out.write_line(json.dumps(rec, ensure_ascii=False, default=str), now)
 
     def _watch_hub(self, hub: dict, now: float):
@@ -470,11 +491,11 @@ class Heartbeat:
                 self.stale_logged.pop(sym, None)
 
 
-def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60, stockpat=None):
+def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60, stockpat=None, premium=None):
     d = _state.get("dir")
     if d is None:
         raise RuntimeError("logsetup.setup() first")
-    hb = Heartbeat(engine, stocks, d, every, retention_days, stockpat=stockpat)
+    hb = Heartbeat(engine, stocks, d, every, retention_days, stockpat=stockpat, premium=premium)
     _state["heartbeat"] = hb
     hb.start()
     log.info(f"heartbeat every {hb.every:.0f} s -> {d / 'heartbeat-<day>.jsonl'}")

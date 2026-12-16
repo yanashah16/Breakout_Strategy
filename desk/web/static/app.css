@@ -70,16 +70,16 @@ a { color: var(--accent); text-decoration: none; }
 }
 .topbar-in {
   max-width: 1180px; margin: 0 auto; padding: 0 24px;
-  display: flex; align-items: center; gap: 28px; height: 60px;
+  display: flex; align-items: center; gap: 16px; height: 60px;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
 .brand-mark {
   width: 28px; height: 28px; border-radius: 8px; background: var(--accent);
   display: grid; place-items: center; color: #fff;
 }
-.nav { display: flex; gap: 4px; height: 100%; }
+.nav { display: flex; gap: 2px; height: 100%; }
 .nav a {
-  display: flex; align-items: center; padding: 0 14px; color: var(--muted); font-weight: 550;
+  display: flex; align-items: center; padding: 0 9px; color: var(--muted); font-weight: 550; white-space: nowrap;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
 .nav a:hover { color: var(--text); }
@@ -355,6 +355,7 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) {
   .topbar-in { padding: 0 16px; gap: 14px; }
   .brand span { display: none; }
+  .nav { overflow-x: auto; overflow-y: hidden; }
   .conn .txt, .badge.acct { display: none; }
   .page { padding: 20px 16px 60px; }
   .search { width: 100%; margin-left: 0; }

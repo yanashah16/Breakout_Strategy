@@ -73,14 +73,14 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDialo
 
 /* ------------------------------------------------------------------ shell */
 function shell() {
-  const nav = [["/", "Strategies", "strategies"], ["/zones", "Zones & Boxes", "zones"], ["/live", "Live", "live"], ["/stock-patterns", "Stock Patterns", "stockpat"], ["/history", "History", "history"]];
+  const nav = [["/", "Strategies", "strategies"], ["/zones", "Zones & Boxes", "zones"], ["/live", "Live", "live"], ["/stock-patterns", "Stock Patterns", "stockpat"], ["/premium-breakout", "Premium Breakout", "premium"], ["/history", "History", "history"]];
   document.body.insertAdjacentHTML("afterbegin", `
     <header class="topbar"><div class="topbar-in">
       <div class="brand"><div class="brand-mark">${ICON.mark}</div><span>Pattern Desk</span></div>
       <nav class="nav">${nav.map(([h, t, p]) =>
         `<a href="${h}" class="${p === PAGE ? "on" : ""}">${t}${p === "live" ? '<span class="count" id="nav-live" hidden></span>' : ""}</a>`).join("")}</nav>
       <div class="topbar-right">
-        <span class="badge dry" id="dry" hidden>Practice mode · no real orders</span>
+        <span class="badge dry" id="dry" title="No real orders are sent" hidden>Practice mode</span>
         <div class="conn"><span class="dot" id="conn-dot"></span><span class="txt" id="conn-txt">Connecting…</span></div>
         <button class="badge acct" id="acct" type="button" title="Choose the IBKR account for all strategies"></button>
       </div>
@@ -708,6 +708,7 @@ const PAGES = {
   live: { init: initLive, update: renderLive },
   history: { init: initHistory, update: () => {} },
   stockpat: { init: () => initStockpat(), update: () => renderStockpat() },
+  premium: { init: () => initPremium(), update: () => renderPremium() },
 };
 shell();
 PAGES[PAGE].init();

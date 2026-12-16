@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Premium Breakout · Pattern Desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232f6fed'/%3E%3Cpath d='M4 17l5-6 4 3 5-8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css?v=5">
+  <style>
+    .pb-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; margin-bottom: 16px; }
+    .pb-head { display: flex; align-items: center; gap: 14px; }
+    .pb-name { flex: 1; min-width: 0; }
+    .pb-name b { display: block; font-size: 16px; }
+    .pb-name span { color: var(--muted); font-size: 13px; }
+    .pb-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-top: 16px; }
+    .pb-set label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .pb-set input, .pb-set select { height: 36px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; }
+    .pb-set input { width: 110px; }
+    .pb-set select[data-k="dte"] { width: 76px; }
+    .pb-set .btn.small { height: 36px; }
+    .pb-own { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+    .pb-own[hidden] { display: none; }
+    .pb-rule { margin: 14px 0 0; color: var(--muted); }
+    .pb-rule b { color: var(--text); }
+    .pb-card .banner { margin: 14px 0 0; }
+    .pb-pos, .pb-table { margin-top: 14px; box-shadow: none; }
+    .pb-bar { display: inline-block; vertical-align: middle; width: 110px; height: 7px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin-right: 6px; }
+    .pb-bar i { display: block; height: 100%; background: var(--accent); }
+    .pb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 16px; }
+    .field input[type=text], .field input[type=time] { width: 100%; height: 38px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); }
+    #pb-history th, #pb-history td { padding-left: 9px; padding-right: 9px; }
+    @media (max-width: 620px) { .pb-head { flex-wrap: wrap; } .pb-name { flex-basis: 60%; } .pb-head [data-v="status"] { order: 5; } }
+    .muted { color: var(--muted); font-weight: 400; }
+  </style>
+</head>
+<body data-page="premium">
+  <main class="page">
+    <div id="banner"></div>
+    <div class="page-head">
+      <div class="grow">
+        <h1>Premium Breakout</h1>
+        <p>Notes the price of one SPX call and one put after the open and buys the first one that rises 1.5 times.</p>
+      </div>
+      <button class="btn primary" id="pb-add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add another</button>
+    </div>
+    <div class="tiles" id="pb-hub"></div>
+    <div id="pb-list"><div class="empty">Loading…</div></div>
+
+    <div class="section-title"><h2>Closed trades</h2><span id="pb-sum"></span></div>
+    <div id="pb-history"></div>
+
+    <div class="danger-zone">
+      <p><b>Emergency.</b> Switches every instance off and sells the options they bought. Options you or other programs hold are never touched.</p>
+      <button class="btn danger" id="pb-panic">Close all Premium Breakout trades</button>
+    </div>
+  </main>
+  <script src="/static/premium.js?v=1"></script>
+  <script src="/static/app.js?v=6"></script>
+</body>
+</html>

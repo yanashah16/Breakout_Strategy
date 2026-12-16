@@ -34,6 +34,7 @@ Keep the black window open while trading. Nothing protects an open trade while P
 | **Strategies** | Every strategy on one line: on/off switch, market (ES, MES …), quantity boxes, what it is doing now. Click a name to read what it does. **Add strategy** runs one on another market too (e.g. ES *and* MES). |
 | **Live** | Every open trade: entry, stop loss, target, price, profit / loss and in plain words what happens next. Below it: entries that are ready to trigger. The **Close everything** button is at the bottom. |
 | **Stock Patterns** | The 88 flag and flat zone strategies on 8 US stocks (AAPL CRM INTC MU NVDA PLTR SNDK TSLA): risk per trade and limits, on/off per strategy or per stock, which stock data is loaded, open trades (entry, stop, target, P&L, what happens next), entries armed right now, closed trades, its own emergency button. The old stock strategies' last positions are shown here too while they close out. |
+| **Premium Breakout** | Buys SPX options: notes the price of one call and one put at 09:35 and buys the first that rises 1.5 times. You choose DTE, quantity and strikes; **Add another** runs more than one. |
 | **History** | Closed trades with their result. |
 
 ### Stock Patterns (US stocks, 1-minute data only)
@@ -71,6 +72,20 @@ $0.005 / share + 1 cent slippage, each strategy on its own.
 **Retired 2026-12-10:** the three earlier stock strategies (Stock Box Breakout 10m / 15m, Stock Pole & Flag 10m,
 `desk/stocks/`) open no new trades. A position they still hold is managed by its own rules until it closes, and is
 shown on the Stock Patterns page (with a Close button) until then.
+
+### Premium Breakout (SPX options)
+* **Rules** (New York time; every number is in *More settings*): note the mid price of one CE and one PE at 09:35; buy the first
+  that reaches 1.5 x that price, no new entry after 10:30; stop loss 50% (regular hours only); exit next trading day 09:35
+  (0 DTE: 5 minutes before the close). After a stop the other side may still be bought that day, each side once.
+* **Strikes:** by delta, picked at 09:35 (the nearest strike, at most 5 delta away), or *My own strikes*. Typed strikes are used for
+  one day only; the row then asks for new ones.
+* **DTE** counts the listed SPX expiries: 0 = today, 1 = the next one. Changes made after 09:35 count from the next trading day.
+* **Start it before 09:35.** A row switched on later, or a desk started later, begins the next trading day.
+* **The stop loss is watched by Pattern Desk, not by IBKR.** Closed desk, hub or TWS = no stop loss and no exit.
+* **Hub:** it registers as `<algo_id>_premium`, checks that every 10 seconds and registers again after a hub restart. Prices are
+  read every second, so the hub never drops the feed.
+* Code: `desk/premium/`. State: `state/premium/`. Tests: `python -m pytest tests/test_premium.py` (includes a replay that must give the
+  same trades as `../ndx_spx_0dte_backtest/premium_breakout_backtest.py`).
 
 ### Quantity boxes
 * **Target** = contracts that close at the profit target.
