@@ -195,6 +195,8 @@ attention. Log files older than `logging.retention_days` (default 60) are delete
   market orders at the bar close; stop / limit entries and targets: watched on the live price; the stop rests at IBKR.
 - A trade its backtest opened before the switch-on is not joined. A strategy that enters more often in a day than twice its
   backtest maximum stops for that day. Prices more than 4 minutes late, or VIX data that is old: no new trades.
+- Size: $1,000 risk per trade as in the backtest, and never more contracts than that strategy ever held in its backtest
+  (`max_qty` in `deployed.json`), also when the risk on the page is set higher.
 - KC, CC and SB need the live ICE Futures U.S. market data subscription at IBKR.
 
 After a change in FINAL_STRATEGIES: `python tools/whole_contracts.py` there, then `python tools/deploy_grains.py` here, restart.

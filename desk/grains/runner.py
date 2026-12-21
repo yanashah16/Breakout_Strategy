@@ -99,8 +99,13 @@ class Runner:
         self.broker.set_stop(self, 0, None)
         st["expiry"] = None
 
+    def _capped(self, target: int) -> int:
+        """never more contracts than its backtest ever held, whatever the size calculation or the risk setting says"""
+        cap = int(self.sub.get("max_qty") or 0)
+        return max(-cap, min(cap, int(target))) if cap else int(target)
+
     def _go(self, target: int, why: str, now: dt.datetime) -> bool:
-        q = int(target) - int(self.st["pos"])
+        q = self._capped(target) - int(self.st["pos"])
         if q == 0:
             return True
         got = self.broker.market(self, q, why)
@@ -127,7 +132,7 @@ class Runner:
             return False
         st["today"] = [day, n + 1]
         st.update(key=key, side=side, started=now.isoformat(timespec="seconds"), stop=stop, exits=[dict(e) for e in exits or []], book_pos=side * qty)
-        self._go(side * qty, why, now)
+        self._go(side * qty, why, now)             # capped at max_qty
         if st["pos"] == 0:                             # nothing filled: not in it, and this one is not tried again
             self._skip(key)
             st.update(key=None, side=0, started=None, stop=None, exits=[], expiry=None)

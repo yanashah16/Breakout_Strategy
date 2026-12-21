@@ -94,7 +94,9 @@ def groups():
             t = trades(r.id); qcap = 0; T.append(t)
             if "risk_pts" in t and t.risk_pts.notna().all():       # 3 x the median size, as the backtest's trade export
                 qcap = int(3 * max(1.0, float(np.median(np.maximum(1, np.floor(1000.0 / (t.risk_pts * PV[r.inst]) + 0.5))))))
-            subs.append(dict(id=r.id, tag=f"S{n}", engine=r.engine, direction=r.direction, y=y, qcap=qcap,
+            mq = int(t.qty.abs().max()) or 3                       # hard limit: the most it ever held in the backtest (KC pivot: no sizes there)
+            qcap = min(qcap or mq, mq) if r.engine == "kit" else 0
+            subs.append(dict(id=r.id, tag=f"S{n}", engine=r.engine, direction=r.direction, y=y, qcap=qcap, max_qty=mq,
                              max_day=2 * int(t.groupby(t.entry.dt.date).size().max()) + 1, ref=reference(t)))
         if subs:
             tf, inst = int(G.tf.iloc[0]), G.inst.iloc[0]

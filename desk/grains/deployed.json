@@ -1,6 +1,6 @@
 {
  "source": "C:\\Users\\bossa\\Desktop\\data\\nq_wae_backtest\\FINAL_STRATEGIES",
- "deployed": "2026-12-21T06:54:43",
+ "deployed": "2026-12-21T10:19:31",
  "groups": [
   {
    "id": "ZS_5m",
@@ -55,6 +55,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 3,
      "ref": {
       "trades": 851,
@@ -113,6 +114,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 391,
@@ -171,6 +173,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 838,
@@ -229,7 +232,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 311,
@@ -282,7 +286,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 3,
      "ref": {
       "trades": 1251,
@@ -334,7 +339,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 367,
@@ -391,7 +397,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 7,
      "ref": {
       "trades": 233,
@@ -454,6 +461,7 @@
       "risk_usd": 1000
      },
      "qcap": 6,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 309,
@@ -507,7 +515,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 7,
      "ref": {
       "trades": 264,
@@ -564,6 +573,7 @@
       "risk_usd": 1000
      },
      "qcap": 6,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 389,
@@ -602,6 +612,7 @@
       "window_days": 45
      },
      "qcap": 0,
+     "max_qty": 7,
      "max_day": 5,
      "ref": {
       "trades": 1078,
@@ -640,6 +651,7 @@
       "window_days": 45
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 1522,
@@ -725,6 +737,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 721,
@@ -780,7 +793,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 2,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 372,
@@ -834,7 +848,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 239,
@@ -889,6 +904,7 @@
       "risk_usd": 1000
      },
      "qcap": 6,
+     "max_qty": 6,
      "max_day": 3,
      "ref": {
       "trades": 229,
@@ -944,6 +960,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 276,
@@ -1032,6 +1049,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 3,
      "ref": {
       "trades": 208,
@@ -1096,6 +1114,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 293,
@@ -1148,7 +1167,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 320,
@@ -1201,7 +1221,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 351,
@@ -1258,6 +1279,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 553,
@@ -1328,6 +1350,7 @@
       "risk_usd": 1000
      },
      "qcap": 6,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 154,
@@ -1366,6 +1389,7 @@
       "window_days": 60
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 13,
      "ref": {
       "trades": 1542,
@@ -1451,6 +1475,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 210,
@@ -1504,6 +1529,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 364,
@@ -1558,7 +1584,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 12,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 291,
@@ -1626,7 +1653,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 3,
      "ref": {
       "trades": 104,
@@ -1713,6 +1741,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 5,
      "ref": {
       "trades": 508,
@@ -1771,6 +1800,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 3,
      "ref": {
       "trades": 572,
@@ -1826,7 +1856,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 7,
      "ref": {
       "trades": 250,
@@ -1880,7 +1911,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 407,
@@ -1935,7 +1967,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 12,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 7,
      "ref": {
       "trades": 242,
@@ -1990,6 +2023,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 317,
@@ -2056,7 +2090,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 3,
      "ref": {
       "trades": 185,
@@ -2135,7 +2170,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 227,
@@ -2222,6 +2258,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 3,
      "ref": {
       "trades": 202,
@@ -2288,6 +2325,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 170,
@@ -2327,6 +2365,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 163,
@@ -2366,6 +2405,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 157,
@@ -2451,6 +2491,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 7,
      "ref": {
       "trades": 224,
@@ -2540,7 +2581,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 3,
      "ref": {
       "trades": 147,
@@ -2627,6 +2669,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 3,
      "ref": {
       "trades": 692,
@@ -2712,6 +2755,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 459,
@@ -2799,6 +2843,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 377,
@@ -2884,6 +2929,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 245,
@@ -2970,6 +3016,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 7,
      "ref": {
       "trades": 913,
@@ -3057,6 +3104,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 5,
      "ref": {
       "trades": 368,
@@ -3144,6 +3192,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 3,
      "ref": {
       "trades": 200,
@@ -3231,6 +3280,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 461,
@@ -3316,6 +3366,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 256,
@@ -3375,6 +3426,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 9,
      "ref": {
       "trades": 511,
@@ -3461,6 +3513,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 7,
      "ref": {
       "trades": 520,
@@ -3520,6 +3573,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 347,
@@ -3605,6 +3659,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 8,
      "max_day": 3,
      "ref": {
       "trades": 836,
@@ -3663,6 +3718,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 9,
      "ref": {
       "trades": 1317,
@@ -3751,6 +3807,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 600,
@@ -3810,6 +3867,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 7,
      "ref": {
       "trades": 507,
@@ -3868,6 +3926,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 434,
@@ -3927,6 +3986,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 24,
      "max_day": 5,
      "ref": {
       "trades": 1064,
@@ -4013,6 +4073,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 3,
      "ref": {
       "trades": 888,
@@ -4071,6 +4132,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 7,
      "ref": {
       "trades": 924,
@@ -4131,6 +4193,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 1,
      "max_day": 5,
      "ref": {
       "trades": 508,
@@ -4219,6 +4282,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 12,
      "max_day": 7,
      "ref": {
       "trades": 445,
@@ -4280,6 +4344,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 693,
@@ -4339,6 +4404,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 936,
@@ -4398,6 +4464,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 743,
@@ -4486,6 +4553,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 15,
      "max_day": 7,
      "ref": {
       "trades": 455,
@@ -4544,6 +4612,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 7,
      "ref": {
       "trades": 662,
@@ -4604,6 +4673,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 454,
@@ -4663,6 +4733,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 772,
@@ -4721,6 +4792,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 643,
@@ -4781,6 +4853,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 9,
      "max_day": 7,
      "ref": {
       "trades": 491,
@@ -4867,6 +4940,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 550,
@@ -4926,6 +5000,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 584,
@@ -4986,6 +5061,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 9,
      "max_day": 5,
      "ref": {
       "trades": 401,
@@ -5045,6 +5121,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 812,
@@ -5130,6 +5207,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 466,
@@ -5190,6 +5268,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 3,
      "ref": {
       "trades": 299,
@@ -5275,6 +5354,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 2,
      "max_day": 5,
      "ref": {
       "trades": 617,
@@ -5361,6 +5441,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 330,
@@ -5447,6 +5528,7 @@
       }
      },
      "qcap": 0,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 492,
@@ -5511,7 +5593,8 @@
        "slippage_ticks": 1
       }
      },
-     "qcap": 0,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 533,
@@ -5596,6 +5679,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 211,
@@ -5654,6 +5738,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 236,
@@ -5734,6 +5819,7 @@
       "risk_usd": 1000
      },
      "qcap": 9,
+     "max_qty": 9,
      "max_day": 7,
      "ref": {
       "trades": 410,
@@ -5787,6 +5873,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 854,
@@ -5841,6 +5928,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 13,
      "ref": {
       "trades": 766,
@@ -5896,6 +5984,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 7,
      "ref": {
       "trades": 1118,
@@ -5953,6 +6042,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 9,
      "ref": {
       "trades": 597,
@@ -6008,7 +6098,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 5,
      "ref": {
       "trades": 631,
@@ -6063,7 +6154,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 519,
@@ -6147,7 +6239,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 7,
      "ref": {
       "trades": 297,
@@ -6228,6 +6321,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 3,
      "ref": {
       "trades": 414,
@@ -6284,6 +6378,7 @@
       "risk_usd": 1000
      },
      "qcap": 3,
+     "max_qty": 3,
      "max_day": 7,
      "ref": {
       "trades": 661,
@@ -6339,7 +6434,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 378,
@@ -6395,7 +6491,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 7,
      "ref": {
       "trades": 274,
@@ -6477,6 +6574,7 @@
       "risk_usd": 1000
      },
      "qcap": 9,
+     "max_qty": 9,
      "max_day": 11,
      "ref": {
       "trades": 500,
@@ -6560,7 +6658,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 13,
      "ref": {
       "trades": 1011,
@@ -6612,7 +6711,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 6,
+     "max_qty": 6,
      "max_day": 9,
      "ref": {
       "trades": 1110,
@@ -6698,7 +6798,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 15,
+     "qcap": 6,
+     "max_qty": 6,
      "max_day": 5,
      "ref": {
       "trades": 250,
@@ -6779,6 +6880,7 @@
       "risk_usd": 1000
      },
      "qcap": 6,
+     "max_qty": 6,
      "max_day": 7,
      "ref": {
       "trades": 453,
@@ -6828,7 +6930,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 4,
+     "max_qty": 4,
      "max_day": 13,
      "ref": {
       "trades": 1379,
@@ -6881,7 +6984,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 12,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 9,
      "ref": {
       "trades": 813,
@@ -6936,7 +7040,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 310,
@@ -6992,7 +7097,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 6,
+     "qcap": 3,
+     "max_qty": 3,
      "max_day": 5,
      "ref": {
       "trades": 390,
@@ -7074,7 +7180,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 15,
+     "qcap": 11,
+     "max_qty": 11,
      "max_day": 5,
      "ref": {
       "trades": 376,
@@ -7131,7 +7238,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 15,
+     "qcap": 12,
+     "max_qty": 12,
      "max_day": 5,
      "ref": {
       "trades": 436,
@@ -7210,7 +7318,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 3,
+     "qcap": 1,
+     "max_qty": 1,
      "max_day": 5,
      "ref": {
       "trades": 449,
@@ -7294,7 +7403,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 5,
      "ref": {
       "trades": 294,
@@ -7375,7 +7485,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 7,
+     "max_qty": 7,
      "max_day": 5,
      "ref": {
       "trades": 293,
@@ -7428,7 +7539,8 @@
       },
       "risk_usd": 1000
      },
-     "qcap": 9,
+     "qcap": 5,
+     "max_qty": 5,
      "max_day": 5,
      "ref": {
       "trades": 217,

@@ -204,6 +204,24 @@ def test_add_to_a_trade_not_joined():
         assert b.n == want, (held, target, b.n)
 
 
+def test_never_more_than_the_backtest():
+    """a size above max_qty (entry or add) is cut to it, long and short; every deployed strategy has a limit"""
+    import datetime as dt
+    from desk.grains.runner import Broker, Runner
+
+    class B(Broker):
+        def market(self, r, q, why): return q, 100.0
+        def set_stop(self, *a): pass
+        def price(self, r): return 100.0
+    t = dt.datetime(2026, 12, 21, 7, 15)
+    for side in (1, -1):
+        r = Runner(dict(id="x", max_qty=4), dict(id="ZS_15m", inst="ZS", tf=15), B(), {}); r._enter(side, 9, "k", 100.0 - 5 * side, [], "entry", t); assert r.st["pos"] == 4 * side
+        r._go(6 * side, "add", t); assert r.st["pos"] == 4 * side
+        r._go(0, "exit", t); assert r.st["pos"] == 0
+    subs = [s for g in json.loads(D.DEPLOYED.read_text(encoding="utf-8"))["groups"] for s in g["subs"]]
+    assert subs and all(s["max_qty"] >= 1 and s["qcap"] <= s["max_qty"] for s in subs)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]; dates = [x for x in a if x[0].isdigit()] or ["2026-12-07 03:00", "2026-12-08 13:30"]
     go([x for x in a if not x[0].isdigit()] or ["SB"], *dates)
