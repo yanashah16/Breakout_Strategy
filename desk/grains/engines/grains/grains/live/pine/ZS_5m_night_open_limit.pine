@@ -1,0 +1,113 @@
+//@version=6
+// ZS_5m_night_open_limit -- TradingView version of yaml\ZS\grain\ZS_5m_night_open_limit.yaml
+// Chart: CBOT:ZS1!, 5 minutes. Written by hand (not by make_grain_pine.py): change the inputs here when the yaml changes.
+//
+// Rules: at the last bar before the 20:00 New York open, if the close is BELOW the average of the last 20 such closes, place a
+//   BUY LIMIT 1 tick above it, cancelled after 60 minutes. Stop 5 x ATR, limit target 0.75R, otherwise out at 03:05 New York.
+// Costs: $2.50 per contract per fill + 1 tick slippage on the stop and the time exit. Limits do not slip, but the price must
+//   trade 1 tick through them to count as filled (backtest_fill_limits_assumption = 1).
+// Differences with Python: a limit that fills at the open gets the open price here (Python adds up to 1 tick), and TradingView's
+//   ZS1! rolls on other dates, which changes the 20-day average around rolls.
+strategy("ZS_5m_night_open_limit", overlay=true, process_orders_on_close=false, pyramiding=0, initial_capital=100000,
+     currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=2.5, slippage=1,
+     backtest_fill_limits_assumption=1, margin_long=0, margin_short=0, max_labels_count=500)
+feeUsd      = 2.5                                            // = commission_value, for the results in R
+// ---------------------------------------------------------------- inputs
+openAt      = input.string("20:00", "Night-session open (New York)", group="Entry")
+smaDays     = input.int(20, "Buy only below the N-day average (0 = off)", minval=0, group="Entry")
+limTk       = input.int(1, "Buy limit = last close + N ticks", group="Entry")
+waitMin     = input.int(60, "Cancel the limit after (minutes)", group="Entry")
+atrLen      = input.int(14, "ATR length", group="Exit")
+slAtr       = input.float(5.0, "Stop (x ATR)", group="Exit")
+minStopTk   = input.int(4, "Smallest stop (ticks)", group="Exit")
+tpR         = input.float(0.75, "Target (R)", group="Exit")
+exitAt      = input.string("03:05", "Time exit (New York)", group="Exit")
+riskUsd     = input.float(1000.0, "Risk per trade ($)", group="Sizing / display")
+showLabels  = input.bool(true, "Result labels", group="Sizing / display")
+
+// ---------------------------------------------------------------- helpers
+tick  = syminfo.mintick
+// $ per 1.0 price move per contract. ZS is quoted in US cents (USX), so TradingView's point value is in cents.
+pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+atrv  = ta.atr(atrLen)
+f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+tfMin = int(timeframe.in_seconds() / 60)
+openM = f_hm(openAt)
+exitM = f_hm(exitAt)
+sinceOpen = (nyMin + tfMin - openM + 1440) % 1440              // minutes from the night open to this bar's close
+holdMin   = (exitM - openM + 1440) % 1440
+// grains pause 14:20-20:00 New York, so the bar closing at 14:20 is the last one before the open
+lastBar = nyMin + tfMin == 860 or (session.islastbar and nyMin >= 570 and nyMin < 860)
+
+// ---------------------------------------------------------------- state
+var float dist   = na
+var int   qty    = 0
+var int   ctSeen = 0
+var float lim    = na
+var array<float> cls = array.new_float()
+var float avg    = na
+var int   nT = 0
+var int   nW = 0
+var float sumR  = 0.0
+var float peakR = 0.0
+var float ddR   = 0.0
+
+// finished trades -> results in R
+if strategy.closedtrades > ctSeen
+    for k = ctSeen to strategy.closedtrades - 1
+        rr = (strategy.closedtrades.exit_price(k) - strategy.closedtrades.entry_price(k) - 2 * feeUsd / pvUsd) / dist
+        nT += 1
+        nW += rr > 0 ? 1 : 0
+        sumR += rr
+        peakR := math.max(peakR, sumR)
+        ddR := math.max(ddR, peakR - sumR)
+        if showLabels
+            label.new(bar_index, high, (rr >= 0 ? "+" : "") + str.tostring(rr, "0.00") + "R", style=label.style_label_down,
+                 color=rr >= 0 ? color.new(color.green, 10) : color.new(color.red, 10), textcolor=color.white, size=size.tiny)
+    ctSeen := strategy.closedtrades
+
+// ---------------------------------------------------------------- orders
+inNight = sinceOpen > 0 and sinceOpen < 720
+if inNight and sinceOpen >= waitMin
+    strategy.cancel("Long")                                    // not filled in time (does nothing to an open position)
+    lim := na
+if strategy.position_size > 0
+    lim := na
+    if sinceOpen >= holdMin
+        strategy.close_all(comment="Time")                     // fills at the next bar's open = the exit time
+
+if lastBar
+    array.push(cls, close)
+    if array.size(cls) > math.max(smaDays, 1)
+        array.shift(cls)
+    avg := smaDays > 0 and array.size(cls) == smaDays ? array.avg(cls) : na
+    if strategy.position_size == 0 and (smaDays == 0 or close < avg)
+        dist := math.max(slAtr * atrv, minStopTk * tick)
+        qty  := math.max(1, int(math.round(riskUsd / (dist * pvUsd))))
+        lim  := close + limTk * tick
+        strategy.entry("Long", strategy.long, qty=qty, limit=lim)
+        // measured in ticks from the real fill price, active from the fill on
+        strategy.exit("Exit", "Long", profit=math.ceil(tpR * dist / tick - 1e-9), loss=math.ceil(dist / tick - 1e-9),
+             comment_profit="Target", comment_loss="SL")
+
+// ---------------------------------------------------------------- plots + results in R
+inPos = strategy.position_size > 0
+plot(inPos ? strategy.position_avg_price - math.ceil(dist / tick - 1e-9) * tick : na, "Stop", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(inPos ? strategy.position_avg_price + math.ceil(tpR * dist / tick - 1e-9) * tick : na, "Target", color=color.green, style=plot.style_linebr)
+plot(lim, "Buy limit", color=color.blue, style=plot.style_linebr)
+plot(avg, "Average of the last day closes", color=color.orange)
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 2, 6, bgcolor=color.new(color.black, 20), border_width=1)
+    table.cell(tb, 0, 0, "Trades", text_color=color.white)
+    table.cell(tb, 1, 0, str.tostring(nT), text_color=color.white)
+    table.cell(tb, 0, 1, "Win %", text_color=color.white)
+    table.cell(tb, 1, 1, str.tostring(100.0 * nW / math.max(nT, 1), "0.0"), text_color=color.white)
+    table.cell(tb, 0, 2, "Net R", text_color=color.white)
+    table.cell(tb, 1, 2, str.tostring(sumR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 3, "Max DD R", text_color=color.white)
+    table.cell(tb, 1, 3, str.tostring(ddR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 4, "Net / DD", text_color=color.white)
+    table.cell(tb, 1, 4, ddR > 0 ? str.tostring(sumR / ddR, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 5, "Timeframe", text_color=color.white)
+    table.cell(tb, 1, 5, tfMin == 5 ? "OK" : "USE 5m", text_color=tfMin == 5 ? color.lime : color.red)

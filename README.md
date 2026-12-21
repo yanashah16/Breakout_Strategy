@@ -182,3 +182,21 @@ attention. Log files older than `logging.retention_days` (default 60) are delete
 * `python -m pytest tests` - trade-rule tests, roll / account tests and the backtest parity check.
 * `python tools/live_paper_check.py [--market MNQ]` - real orders on the PAPER account through the real engine:
   entry, take profit, roll to the next month, restart, broker check, close (refuses non-DU accounts).
+
+## Grains page (combined grain and soft strategies)
+
+43 combined strategies (112 sub-strategies) from `nq_wae_backtest/FINAL_STRATEGIES`: ZS ZC ZW ZL ZM (CBOT), KC CC SB (ICE).
+
+- One switch per combined strategy (market + timeframe). Every sub-strategy keeps its own position, stop, targets and P&L;
+  click the name to see them or to switch a single one off. All start OFF.
+- The **Performance** list (top right, off until you pick something) shows the P&L of everything, one combined strategy or one
+  sub-strategy, for 7 days, 30 days or all time, next to its backtest. Every fill is kept in `state/grains/fills.jsonl`.
+- Signals come from the research engines themselves (`desk/grains/engines`), in separate processes. Entries and time exits:
+  market orders at the bar close; stop / limit entries and targets: watched on the live price; the stop rests at IBKR.
+- A trade its backtest opened before the switch-on is not joined. A strategy that enters more often in a day than twice its
+  backtest maximum stops for that day. Prices more than 4 minutes late, or VIX data that is old: no new trades.
+- KC, CC and SB need the live ICE Futures U.S. market data subscription at IBKR.
+
+After a change in FINAL_STRATEGIES: `python tools/whole_contracts.py` there, then `python tools/deploy_grains.py` here, restart.
+Tests: `tests/check_grains_eval.py`, `tests/replay_grains.py` (against the backtest), `tests/test_grains_desk.py` (fake hub),
+`tests/live_grains_check.py` (real hub, paper account only).

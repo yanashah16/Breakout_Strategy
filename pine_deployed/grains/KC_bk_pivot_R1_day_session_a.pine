@@ -1,0 +1,186 @@
+//@version=6
+// KC_bk_pivot_R1-S1_(day_session)_a -- TradingView version of the breakout-engine rule (grain_breakout/bk.py)
+// Chart: ICEUS:KC1!, 1 minute (the backtest runs on 1-minute bars; 5 minutes works too, with coarser fills).
+//
+// Final pick 2026-12-19 (400-799 trades group), commission 0 + 1 tick slippage per fill, data 2018-12 .. 2026-12:
+//   trades 533, win 43.5%, net +79.5R, max DD 6.8R, net/DD 11.71, PF 1.45; years in profit 7/7
+//   by year (net R): 2020:+7 2021:+11 2022:+18 2023:+7 2024:+12 2025:+9 2026:+15
+//
+// Rule (LONG only):
+//   level   = floor-pivot R1 of the previous day = 2 x (H + L + C) / 3 - L   (previous day = previous ICE session)
+//   filter  = R1 above the open of the week (first open of the week)
+//   entry   = BUY STOP 1 tick above R1, from the 04:15 open until 12:30 New York, first touch of the day only
+//             (if the level is touched while still in yesterday's trade, today's signal is used up)
+//   stop    = 0.5 x daily ATR(14, Wilder) of the days before (min 4 ticks); it TRAILS the best high by the same
+//             distance from the entry on; no profit target
+//   time    = out at 13:25 New York of the NEXT trading day (hold 1 day)
+// Costs: $18.75 per contract per fill = 1 KC tick of slippage, no commission (booked as commission).
+strategy("KC_bk_pivot_R1_day_session", overlay=true, process_orders_on_close=false, pyramiding=0, initial_capital=100000,
+     currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=18.75, slippage=0,
+     margin_long=0, margin_short=0, max_labels_count=500)
+feeUsd     = 18.75
+// ---------------------------------------------------------------- inputs
+openS      = input.string("04:15", "Day-session open (New York)", group="Rule")
+lastS      = input.string("12:30", "Last new entry before (New York)", group="Rule")
+exitS      = input.string("13:25", "Exit time on the next day (New York)", group="Rule")
+closeS     = input.string("13:30", "Day-session close (New York)", group="Rule")
+useWeek    = input.bool(true, "Only when R1 is above the week's open", group="Rule")
+stopAtr    = input.float(0.5, "Stop / trail distance (x daily ATR)", group="Rule")
+minStopTk  = input.int(4, "Min stop (ticks)", group="Rule")
+holdDays   = input.int(1, "Hold (trading days)", group="Rule")
+riskUsd    = input.float(1000.0, "Risk per trade ($)", group="Sizing / display")
+showLabels = input.bool(true, "Result labels", group="Sizing / display")
+
+// ---------------------------------------------------------------- helpers
+tick  = syminfo.mintick
+pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+f_ymd(int t) => year(t, "America/New_York") * 10000 + month(t, "America/New_York") * 100 + dayofmonth(t, "America/New_York")
+nyMin  = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+tfMin  = int(timeframe.in_seconds() / 60)
+openM  = f_hm(openS)
+lastM  = f_hm(lastS)
+exitM  = f_hm(exitS)
+closeM = f_hm(closeS)
+f_next(int m) =>                                                     // open time of the next bar
+    int n = m + tfMin
+    n >= closeM or m < openM ? openM : n
+nxt     = f_next(nyMin)
+nextNew = nxt <= nyMin                                               // the next bar opens the next trading day
+dayKey  = f_ymd(time)
+newDay  = dayKey != dayKey[1]
+dow     = dayofweek(time, "America/New_York")                        // 1 = Sunday .. 7 = Saturday
+weekKey = f_ymd(time - ((dow + 5) % 7) * 86400000)                   // Monday of this week
+
+// ---------------------------------------------------------------- daily values (built from the chart bars)
+var float dH = na
+var float dL = na
+var float dC = na
+var float pH = na
+var float pL = na
+var float pC = na
+var float atr = na                                                   // Wilder ATR(14) including the previous day
+var float wOpen = na
+var int   wKey = na
+var int   nDay = 0
+if newDay
+    if not na(dH)
+        tr = na(pC) ? dH - dL : math.max(dH - dL, math.max(math.abs(dH - pC), math.abs(dL - pC)))
+        atr := na(atr) ? tr : atr + (tr - atr) / 14
+        pH := dH
+        pL := dL
+        pC := dC
+        nDay += 1
+    dH := high
+    dL := low
+    if na(wKey) or weekKey != wKey
+        wKey := weekKey
+        wOpen := open
+else
+    dH := math.max(dH, high)
+    dL := math.min(dL, low)
+dC := close
+
+// levels for the day of the NEXT bar (at the last bar of a day, today's high / low / close make tomorrow's pivot)
+float nR1 = na
+float nAtr = na
+float nWOpen = na
+int   nKey = na
+if nextNew
+    if not na(dH)
+        tr2 = na(pC) ? dH - dL : math.max(dH - dL, math.max(math.abs(dH - pC), math.abs(dL - pC)))
+        nAtr := na(atr) ? tr2 : atr + (tr2 - atr) / 14
+        nR1 := 2 * (dH + dL + dC) / 3 - dL
+        nWOpen := dow == 6 ? na : wOpen                              // Friday: next week's open is not known yet
+        nKey := dayKey + 1                                           // any value that differs from today
+else if nDay >= 1
+    nAtr := atr
+    nR1 := 2 * (pH + pL + pC) / 3 - pL
+    nWOpen := wOpen
+    nKey := dayKey
+
+// ---------------------------------------------------------------- trade state
+var int   usedDay  = na                                              // the day whose signal is used up
+var int   eDay     = 0                                               // trading-day counter at the entry
+var float ld       = na                                              // stop / trail distance
+var float stopPx   = na
+var float best     = na
+var int   qty      = 0
+var float pLd      = na
+var int   pQty     = 0
+var int   ctSeen   = 0
+var int   nT = 0
+var int   nW = 0
+var float sumR = 0.0
+var float peakR = 0.0
+var float ddR = 0.0
+var bool  inTrade = false
+
+// a touch of today's level inside the entry window uses today's signal up (also while in a trade)
+lvlNow = nDay >= 1 ? 2 * (pH + pL + pC) / 3 - pL : na
+if not na(lvlNow) and nyMin >= openM and nyMin < lastM and high >= lvlNow + tick
+    usedDay := dayKey
+
+// trade closed -> result in R
+if strategy.closedtrades > ctSeen
+    float pts = 0.0
+    for k = ctSeen to strategy.closedtrades - 1
+        s_ = strategy.closedtrades.size(k)
+        pts += s_ * (strategy.closedtrades.exit_price(k) - strategy.closedtrades.entry_price(k)) - 2 * math.abs(s_) * feeUsd / pvUsd
+    rr = pts / (pLd * pQty)
+    nT += 1
+    nW += rr > 0 ? 1 : 0
+    sumR += rr
+    peakR := math.max(peakR, sumR)
+    ddR := math.max(ddR, peakR - sumR)
+    if showLabels
+        label.new(bar_index, high, (rr >= 0 ? "+" : "") + str.tostring(rr, "0.00") + "R", style=label.style_label_down,
+             color=rr >= 0 ? color.new(color.green, 10) : color.new(color.red, 10), textcolor=color.white, size=size.tiny)
+    ctSeen := strategy.closedtrades
+    inTrade := false
+
+// new position: stop from the planned fill (level + 1 tick + 1 tick slippage, as in the backtest)
+if strategy.position_size > 0 and not inTrade
+    inTrade := true
+    eDay := nDay
+    ld := pLd
+    qty := pQty
+    best := strategy.position_avg_price + tick
+    stopPx := best - ld
+
+// manage: trail the best high by the stop distance (active from the next bar), time exit on the next day
+if strategy.position_size > 0
+    best := math.max(best, high)
+    stopPx := math.max(stopPx, math.floor((best - ld) / tick + 1e-9) * tick)
+    held = nDay - eDay + (nextNew ? 1 : 0)                           // trading days held at the next bar
+    if held > holdDays or (held == holdDays and nxt >= exitM)
+        strategy.close_all(comment="Time")
+    else
+        strategy.exit("X", "L", stop=stopPx, comment_loss="Trail")
+
+// entry order for the next bar
+strategy.cancel("L")
+okWin = nxt >= openM and nxt < lastM
+if strategy.position_size == 0 and okWin and not na(nR1) and nAtr > 0 and (na(usedDay) or usedDay != nKey) and
+     (not useWeek or (not na(nWOpen) and nR1 > nWOpen))
+    pLd := math.max(minStopTk, math.ceil(stopAtr * nAtr / tick - 1e-9)) * tick
+    pQty := math.max(1, int(math.round(riskUsd / (pLd * pvUsd))))
+    lvl = nR1 + tick
+    strategy.entry("L", strategy.long, qty=pQty, stop=lvl)
+    strategy.exit("X", "L", stop=lvl + tick - pLd, comment_loss="Stop")
+
+// ---------------------------------------------------------------- plots + results in R
+plot(lvlNow, "R1 (today)", color=color.new(color.blue, 30), style=plot.style_stepline)
+plot(strategy.position_size > 0 ? stopPx : na, "Stop / trail", color=color.red, style=plot.style_linebr, linewidth=2)
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 2, 5, bgcolor=color.new(color.black, 20), border_width=1)
+    table.cell(tb, 0, 0, "Trades", text_color=color.white)
+    table.cell(tb, 1, 0, str.tostring(nT), text_color=color.white)
+    table.cell(tb, 0, 1, "Win %", text_color=color.white)
+    table.cell(tb, 1, 1, str.tostring(100.0 * nW / math.max(nT, 1), "0.0"), text_color=color.white)
+    table.cell(tb, 0, 2, "Net R", text_color=color.white)
+    table.cell(tb, 1, 2, str.tostring(sumR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 3, "Max DD R", text_color=color.white)
+    table.cell(tb, 1, 3, str.tostring(ddR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 4, "Net / DD", text_color=color.white)
+    table.cell(tb, 1, 4, ddR > 0 ? str.tostring(sumR / ddR, "0.00") : "-", text_color=color.white)

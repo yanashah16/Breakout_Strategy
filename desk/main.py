@@ -38,7 +38,7 @@ def main():
     log.info(f"Pattern Desk starting - account {s.account_id}, hub {s.hub_url}, page http://{s.host}:{s.port}"
              + (" - DRY RUN (no orders are sent)" if s.dry_run else " - LIVE ORDERS"))
     reason = "normal stop"
-    stocks = engine = stockpat = premium = None
+    stocks = engine = stockpat = premium = grains = None
     try:
         from desk.engine import Engine
         from desk.web.api import build
@@ -69,9 +69,14 @@ def main():
         premium.start()
         log.info(f"Premium Breakout: {len(premium.bots)} instance(s), "
                  f"{sum(1 for b in premium.bots.values() if b.cfg['enabled'])} switched on")
+        from desk.grains.desk import GrainDesk
+        grains = GrainDesk(engine)
+        grains.start()
+        log.info(f"Grains: {len(grains.groups)} combined strategies ({len(grains.runners)} sub-strategies), "
+                 f"{sum(1 for g in grains.cfg['groups'].values() if g.get('enabled'))} switched on")
         logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat,
                                  premium=premium)
-        app = build(engine, stocks, stockpat, premium)
+        app = build(engine, stocks, stockpat, premium, grains)
         uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
     except KeyboardInterrupt:
         reason = "stopped by Ctrl+C / signal"
@@ -84,6 +89,8 @@ def main():
         raise
     finally:
         try:
+            if grains is not None:
+                grains.stop()
             if premium is not None:
                 premium.stop()
             if stockpat is not None:

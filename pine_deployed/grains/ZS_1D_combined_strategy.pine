@@ -1,0 +1,711 @@
+//@version=6
+// ZS_1D_combined_strategy -- 3 strategies on one CBOT:ZS1! 1D chart, each trading its own virtual book with its original rules.
+// The chart's position = the sum of the books (net position): a long in one and a short in another cancel out.
+// Strategy Tester costs: $15 per contract per fill (= $2.50 + 1 tick). The books use each script's own costs.
+// The table (top right) shows each strategy's own result and the total, from the books: use it for the numbers.
+// Made by grains/combined/make_combined.py from the single-strategy scripts.
+strategy("ZS_1D_combined_strategy", overlay=true, process_orders_on_close=true, pyramiding=0, initial_capital=100000,
+     currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=15, slippage=0,
+     margin_long=0, margin_short=0, max_labels_count=500, max_bars_back=1000)
+type VOrd
+    string id = ""
+    string frm = ""
+    int side = 0
+    float qty = na
+    float pct = na
+    float lim = na
+    float stp = na
+    float profT = na
+    float lossT = na
+    bool isExit = false
+    bool isMkt = false
+    string oca = ""
+type VLot
+    string id
+    float qty
+    float px
+    int bar
+    float oq
+type VBook
+    string nm
+    bool poc
+    float fee
+    float slipPx
+    int pyr
+    float pv
+    array<VOrd> ords
+    array<VLot> lots
+    array<float> cSize
+    array<float> cEp
+    array<float> cXp
+    array<int> cEb
+    float cash = 0.0
+    int rounds = 0
+    float peak = 0.0
+    float dd = 0.0
+    float flPx = 0.0
+f_newBook(string nm, bool poc, float fee, float slipTicks, int pyr, float flTicks = 0.0) =>
+    float pv = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+    VBook b = VBook.new(nm, poc, fee, slipTicks * syminfo.mintick, pyr, pv, array.new<VOrd>(), array.new<VLot>(), array.new<float>(), array.new<float>(), array.new<float>(), array.new<int>())
+    b.flPx := flTicks * syminfo.mintick
+    b
+method pos(VBook b) =>
+    float s = 0.0
+    for l in b.lots
+        s += l.qty
+    s
+method posOf(VBook b, string id) =>
+    float s = 0.0
+    for l in b.lots
+        if id == "" or l.id == id
+            s += l.qty
+    s
+method avg(VBook b) =>
+    float q = 0.0
+    float v = 0.0
+    for l in b.lots
+        q += l.qty
+        v += l.qty * l.px
+    q != 0 ? v / q : na
+method entryPx(VBook b, string id) =>
+    float q = 0.0
+    float v = 0.0
+    for l in b.lots
+        if id == "" or l.id == id
+            q += l.qty
+            v += l.qty * l.px
+    q != 0 ? v / q : na
+method firstBar(VBook b) => b.lots.size() > 0 ? b.lots.get(0).bar : na
+method firstPx(VBook b) => b.lots.size() > 0 ? b.lots.get(0).px : na
+method firstId(VBook b) => b.lots.size() > 0 ? b.lots.get(0).id : ""
+method nClosed(VBook b) => b.cSize.size()
+method pendingEntry(VBook b, string id) =>
+    bool f = false
+    for o in b.ords
+        if not o.isExit and o.id == id
+            f := true
+    f
+method dropExitsOf(VBook b, string id, string keep = "") =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            VOrd o = b.ords.get(k)
+            if o.isExit and (o.frm == id or o.frm == "") and b.posOf(o.frm) == 0 and not (o.frm != "" and (o.frm == keep or b.pendingEntry(o.frm)))
+                b.ords.remove(k)
+method closeQty(VBook b, float q, float px, string id) =>
+    float left = q
+    int k = 0
+    while left > 0 and k < b.lots.size()
+        VLot l = b.lots.get(k)
+        if id == "" or l.id == id
+            float take = math.min(math.abs(l.qty), left)
+            float sz = math.sign(l.qty) * take
+            b.cSize.push(sz)
+            b.cEp.push(l.px)
+            b.cXp.push(px)
+            b.cEb.push(l.bar)
+            b.cash += sz * (px - l.px) * b.pv - take * b.fee
+            left -= take
+            if take >= math.abs(l.qty) - 1e-9
+                b.lots.remove(k)
+            else
+                l.qty := l.qty - sz
+                k += 1
+        else
+            k += 1
+    if b.lots.size() == 0
+        b.rounds += 1
+    q - left
+method openLot(VBook b, string id, float sq, float px) =>
+    b.lots.push(VLot.new(id, sq, px, bar_index, math.abs(sq)))
+    b.cash -= math.abs(sq) * b.fee
+method dropOca(VBook b, string oca) =>
+    if oca != "" and b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).oca == oca
+                b.ords.remove(k)
+method exitQty(VBook b, VOrd o) =>
+    float have = math.abs(b.posOf(o.frm))
+    float q = have
+    if not na(o.pct)
+        float base = 0.0
+        for l in b.lots
+            if o.frm == "" or l.id == o.frm
+                base += l.oq
+        q := math.max(1, math.round(base * o.pct / 100))
+    else if not na(o.qty)
+        q := o.qty
+    math.min(q, have)
+method execute(VBook b, VOrd o, float px) =>
+    if o.isExit
+        float have = b.posOf(o.frm)
+        if have != 0
+            b.closeQty(b.exitQty(o), px, o.frm)
+            if b.posOf(o.frm) == 0
+                b.dropExitsOf(o.frm)
+    else
+        float p = b.pos()
+        if p != 0 and math.sign(p) != o.side
+            b.closeQty(math.abs(p), px, "")
+            b.dropExitsOf("", o.id)
+            b.openLot(o.id, o.side * o.qty, px)
+        else if p == 0
+            b.openLot(o.id, o.side * o.qty, px)
+        else
+            int n = 0
+            for l in b.lots
+                n += 1
+            if n < math.max(1, b.pyr)
+                b.openLot(o.id, o.side * o.qty, px)
+    b.dropOca(o.oca)
+method trig(VBook b, VOrd o) =>
+    float s = o.stp
+    float l = o.lim
+    int side = o.side
+    bool live = true
+    if o.isExit
+        float have = b.posOf(o.frm)
+        if have == 0
+            live := false
+        else
+            int d = have > 0 ? 1 : -1
+            side := -d
+            float ep = b.entryPx(o.frm)
+            if not na(o.lossT)
+                s := ep - d * o.lossT * syminfo.mintick
+            if not na(o.profT)
+                l := ep + d * o.profT * syminfo.mintick
+    float tk = syminfo.mintick
+    float sR = na(s) ? na : side == 1 ? math.ceil(s / tk - 1e-6) * tk : math.floor(s / tk + 1e-6) * tk
+    float lR = na(l) ? na : side == 1 ? math.floor(l / tk + 1e-6) * tk : math.ceil(l / tk - 1e-6) * tk
+    [live, side, sR, lR]
+method process(VBook b) =>
+    int mk = 0
+    while mk < b.ords.size()
+        VOrd o = b.ords.get(mk)
+        if o.isMkt
+            b.ords.remove(mk)
+            if o.isExit
+                float have = b.posOf(o.frm)
+                if have != 0
+                    o.side := have > 0 ? -1 : 1
+                    b.execute(o, open + o.side * b.slipPx)
+            else
+                b.execute(o, open + o.side * b.slipPx)
+            mk := 0
+        else
+            mk += 1
+    bool upFirst = math.abs(high - open) < math.abs(low - open)
+    array<float> path = array.from(open, upFirst ? high : low, upFirst ? low : high, close)
+    float cur = open
+    for seg = 1 to 3
+        float tgt = path.get(seg)
+        int guard = 0
+        while guard < 50 and b.ords.size() > 0
+            guard += 1
+            int best = -1
+            float bestPx = na
+            float bestDist = na
+            bool bestStop = false
+            int bestSide = 0
+            for k = 0 to b.ords.size() - 1
+                VOrd o = b.ords.get(k)
+                [live, side, s, l] = b.trig(o)
+                if live and not o.isMkt
+                    if not na(s)
+                        float hitS = na
+                        if side == 1
+                            hitS := cur >= s ? cur : (tgt >= s ? s : na)
+                        else
+                            hitS := cur <= s ? cur : (tgt <= s ? s : na)
+                        if not na(hitS) and (na(bestDist) or math.abs(hitS - cur) < bestDist)
+                            best := k
+                            bestPx := hitS
+                            bestDist := math.abs(hitS - cur)
+                            bestStop := true
+                            bestSide := side
+                    if not na(l)
+                        float lx = l - side * b.flPx
+                        float hitL = na
+                        if side == 1
+                            hitL := cur <= lx ? cur : (tgt <= lx ? l : na)
+                        else
+                            hitL := cur >= lx ? cur : (tgt >= lx ? l : na)
+                        if not na(hitL) and (na(bestDist) or math.abs(hitL - cur) < bestDist)
+                            best := k
+                            bestPx := hitL
+                            bestDist := math.abs(hitL - cur)
+                            bestStop := false
+                            bestSide := side
+            if best < 0
+                break
+            VOrd o = b.ords.get(best)
+            b.ords.remove(best)
+            o.side := bestSide
+            b.execute(o, bestPx + (bestStop ? bestSide * b.slipPx : 0))
+            cur := bestPx
+        cur := tgt
+method closeFill(VBook b) =>
+    if b.poc
+        int guard = 0
+        while guard < 20 and b.ords.size() > 0
+            guard += 1
+            int hit = -1
+            int hSide = 0
+            bool hStop = false
+            for k = 0 to b.ords.size() - 1
+                VOrd o = b.ords.get(k)
+                [live, side, s, l] = b.trig(o)
+                if live and not o.isMkt and hit < 0
+                    if not na(s) and (side == 1 ? close >= s : close <= s)
+                        hit := k
+                        hSide := side
+                        hStop := true
+                    else if not na(l) and (side == 1 ? close <= l - b.flPx : close >= l + b.flPx)
+                        hit := k
+                        hSide := side
+            if hit < 0
+                break
+            VOrd o = b.ords.get(hit)
+            b.ords.remove(hit)
+            o.side := hSide
+            b.execute(o, close + (hStop ? hSide * b.slipPx : 0))
+method entry(VBook b, string id, int side, float qty, float lim = na, float stp = na, string oca = "") =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id and not b.ords.get(k).isExit
+                b.ords.remove(k)
+    VOrd o = VOrd.new(id, "", side, qty, na, lim, stp, na, na, false, na(lim) and na(stp), oca)
+    if o.isMkt and b.poc
+        b.execute(o, close + side * b.slipPx)
+    else
+        b.ords.push(o)
+    o
+method exit(VBook b, string id, string frm, float qty = na, float pct = na, float profT = na, float lossT = na, float lim = na, float stp = na) =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id and b.ords.get(k).isExit
+                b.ords.remove(k)
+    if not (na(profT) and na(lossT) and na(lim) and na(stp))
+        b.ords.push(VOrd.new(id, frm, 0, qty, pct, lim, stp, profT, lossT, true, false, ""))
+method cancel(VBook b, string id) =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id
+                b.ords.remove(k)
+method cancelAll(VBook b) =>
+    b.ords.clear()
+method closeAll(VBook b, bool now = false) =>
+    float p = b.pos()
+    if p != 0
+        if now or b.poc
+            b.closeQty(math.abs(p), close - math.sign(p) * b.slipPx, "")
+            b.ords.clear()
+        else
+            b.ords.push(VOrd.new("close_all", "", 0, na, na, na, na, na, na, true, true, ""))
+    p
+method equity(VBook b) =>
+    float e = b.cash
+    for l in b.lots
+        e += l.qty * (close - l.px) * b.pv
+    e
+method mirror(VBook b, int chFl = 0) =>
+    if b.ords.size() > 0
+        float tk = syminfo.mintick
+        float flAdj = b.flPx - chFl * tk
+        float bpos = b.pos()
+        bool clsNext = false
+        bool flatNext = false
+        for o in b.ords
+            if o.isMkt and o.isExit and o.frm == ""
+                clsNext := true
+            if o.isMkt and ((o.isExit and o.frm == "") or (not o.isExit and bpos != 0 and math.sign(bpos) != o.side))
+                flatNext := true
+        for o in b.ords
+            [live0, side, s, l0] = b.trig(o)
+            bool live = live0 and not (flatNext and o.isExit and not o.isMkt)
+            float l = na(l0) ? na : l0 - side * flAdj
+            bool passed = not b.poc and live and not o.isMkt and ((not na(s) and (side == 1 ? close >= s : close <= s)) or (not na(l0) and (side == 1 ? close <= l0 - b.flPx : close >= l0 + b.flPx)))
+            if o.isMkt or passed
+                float bp = o.isExit ? b.posOf(o.frm) : 0.0
+                int mSide = o.isMkt ? (o.isExit ? (bp > 0 ? -1 : 1) : o.side) : side
+                float rev = o.isMkt and not o.isExit and not clsNext and bpos != 0 and math.sign(bpos) != o.side ? math.abs(bpos) : 0.0
+                float mq = o.isExit ? (o.isMkt ? math.abs(bp) : b.exitQty(o)) : o.qty + rev
+                if mq > 0
+                    string mId = b.nm + ":" + o.id + "/m"
+                    float mStp = close + mSide * tk
+                    float mLim = close - mSide * tk + mSide * chFl * tk
+                    if passed and na(s)
+                        strategy.order(mId + "s", mSide == 1 ? strategy.long : strategy.short, mq, stop=mStp, limit=l, oca_name=mId, oca_type=strategy.oca.cancel)
+                    else
+                        strategy.order(mId + "s", mSide == 1 ? strategy.long : strategy.short, mq, stop=mStp, oca_name=mId, oca_type=strategy.oca.cancel)
+                    strategy.order(mId + "l", mSide == 1 ? strategy.long : strategy.short, mq, limit=mLim, oca_name=mId, oca_type=strategy.oca.cancel)
+            else if live
+                float q = o.isExit ? b.exitQty(o) : o.qty
+                string base = b.nm + ":" + o.id
+                string grp = o.oca != "" ? b.nm + ":" + o.oca : base
+                if q > 0
+                    if not na(s)
+                        strategy.order(base + "/s", side == 1 ? strategy.long : strategy.short, q, stop=s, oca_name=grp, oca_type=strategy.oca.cancel)
+                    if not na(l)
+                        strategy.order(base + "/l", side == 1 ? strategy.long : strategy.short, q, limit=l, oca_name=grp, oca_type=strategy.oca.cancel)
+            else if o.isExit and not o.isMkt
+                for e in b.ords
+                    if not e.isExit and (o.frm == "" or e.id == o.frm)
+                        float xq = not na(o.pct) ? math.max(1, math.round(e.qty * o.pct / 100)) : not na(o.qty) ? math.min(o.qty, e.qty) : e.qty
+                        float xProf = na(o.profT) ? na : o.profT + flAdj / tk
+                        float xLim = na(o.lim) ? na : o.lim + e.side * flAdj
+                        for sfx in array.from("/l", "/s", "/ms", "/ml")
+                            strategy.exit(b.nm + ":" + o.id + "/x" + e.id + sfx, b.nm + ":" + e.id + sfx, qty=xq, profit=xProf, loss=o.lossT, limit=xLim, stop=o.stp)
+use_RSI = input.bool(true, "Trade ZS_1D_rsi21", group="Strategies on this chart")
+var VBook RSI_bk = f_newBook("RSI", false, 2.5, 1.0, 2, 0)
+RSI_bk.process()
+int RSI_bk_nC = RSI_bk.nClosed()
+float RSI_bk_ps = RSI_bk.pos()
+float RSI_bk_avg = RSI_bk.avg()
+int RSI_bk_fb = RSI_bk.firstBar()
+float RSI_bk_fp = RSI_bk.firstPx()
+string RSI_bk_fi = RSI_bk.firstId()
+RSI_which = input.string("1 RSI21 x 50", "Strategy", options=["1 RSI21 x 50", "2 Stoch cross", "3 Donchian 10"], group="RSI")
+RSI_riskIn = input.float(0, "Risk $ per trade (0 = portfolio default: 1550 / 1670 / 362)", group="RSI")
+RSI_s = RSI_which == "1 RSI21 x 50" ? 1 : RSI_which == "2 Stoch cross" ? 2 : 3
+RSI_risk = RSI_riskIn > 0 ? RSI_riskIn : RSI_s == 1 ? 1550 : RSI_s == 2 ? 1670 : 362
+RSI_slA = RSI_s == 1 ? 1.0 : RSI_s == 2 ? 1.0 : 6.0
+RSI_tpA = RSI_s == 1 ? 6.0 : RSI_s == 2 ? 2.0 : 4.0
+RSI_trA = RSI_s == 1 ? 6.0 : RSI_s == 2 ? 4.0 : 6.0
+RSI_beA = RSI_s == 1 ? 1.0 : RSI_s == 2 ? 1.0 : 0.0
+RSI_hold = RSI_s == 1 ? 10 : RSI_s == 2 ? 5 : 10
+RSI_flip = RSI_s == 1
+RSI_bmult = RSI_s == 3 ? 3 : 1
+RSI_pv = 50.0
+RSI_atr = ta.atr(14)
+[RSI_diP, RSI_diM, RSI_adx] = ta.dmi(14, 14)
+RSI_r21 = ta.rsi(close, 21)
+RSI_e5 = ta.ema(close, 5)
+RSI_e20 = ta.ema(close, 20)
+RSI_k = ta.sma(ta.stoch(close, high, low, 5), 3)
+RSI_dK = ta.sma(RSI_k, 3)
+RSI_hh = ta.highest(high, 10)[1]
+RSI_ll = ta.lowest(low, 10)[1]
+RSI_hot = volume >= 1.5 * ta.sma(volume, 10)[1]
+RSI_longSig = RSI_s == 1 ? ta.crossover(RSI_r21, 50) and close > RSI_e5 and RSI_adx < 27.5 : RSI_s == 2 ? ta.crossover(RSI_k, RSI_dK) and RSI_k[1] < 30 and RSI_adx < 22.5 and close > hlc3 : close > RSI_hh and close[1] <= RSI_hh[1] and close > hlc3 and close > RSI_e20
+RSI_shortSig = RSI_s == 1 ? ta.crossunder(RSI_r21, 50) and close < RSI_e5 and RSI_adx < 27.5 : RSI_s == 2 ? ta.crossunder(RSI_k, RSI_dK) and RSI_k[1] > 70 and RSI_adx < 22.5 and close < hlc3 : close < RSI_ll and close[1] >= RSI_ll[1] and close < hlc3 and close < RSI_e20
+var int RSI_dir = 0
+var float RSI_a = na
+var float RSI_dist = na
+var float RSI_stp = na
+var float RSI_best = na
+var float RSI_e0 = na
+var int RSI_u = 0
+var int RSI_eBar = na
+var bool RSI_added = true
+RSI_pos = RSI_bk_ps
+if RSI_pos == 0 and RSI_dir != 0 and bar_index >= RSI_eBar
+    RSI_dir := 0
+RSI_exitNow = false
+if RSI_pos != 0 and RSI_dir != 0
+    if na(RSI_e0)
+        RSI_e0 := RSI_bk_fp
+        RSI_stp := RSI_e0 - RSI_dir * RSI_dist
+        RSI_best := RSI_e0
+    RSI_best := RSI_dir > 0 ? math.max(RSI_best, high) : math.min(RSI_best, low)
+    if RSI_trA > 0
+        ns = RSI_best - RSI_dir * RSI_trA * RSI_a
+        if RSI_dir * (ns - RSI_stp) > 0
+            RSI_stp := ns
+    if RSI_beA > 0 and RSI_dir * (RSI_best - RSI_e0) >= RSI_beA * RSI_a and RSI_dir * (RSI_e0 - RSI_stp) > 0
+        RSI_stp := RSI_e0
+    tgt = RSI_tpA > 0 ? RSI_e0 + RSI_dir * RSI_tpA * RSI_a : na
+    if RSI_dir > 0
+        RSI_bk.exit("xL", "L", na, na, na, na, tgt, RSI_stp)
+        RSI_bk.exit("xL2", "L2", na, na, na, na, tgt, RSI_stp)
+    else
+        RSI_bk.exit("xS", "S", na, na, na, na, tgt, RSI_stp)
+        RSI_bk.exit("xS2", "S2", na, na, na, na, tgt, RSI_stp)
+    if not RSI_added
+        if RSI_hot
+            RSI_bk.entry(RSI_dir > 0 ? "L2" : "S2", RSI_dir > 0 ? 1 : -1, RSI_u * (RSI_bmult - 1), na, na, "")
+            RSI_added := true
+        else if bar_index - RSI_eBar >= 1
+            RSI_added := true
+    if RSI_hold > 0 and bar_index - RSI_eBar + 1 >= RSI_hold
+        RSI_exitNow := true
+    if RSI_flip and (RSI_dir > 0 ? RSI_shortSig : RSI_longSig)
+        RSI_exitNow := true
+    if RSI_exitNow
+        RSI_bk.closeAll(false)
+        RSI_dir := 0
+if RSI_dir == 0 and not na(RSI_atr) and bar_index > 60 and (RSI_longSig or RSI_shortSig) and (RSI_pos == 0 or RSI_exitNow)
+    d = RSI_longSig ? 1 : -1
+    RSI_a := RSI_atr
+    RSI_dist := math.max(RSI_slA * RSI_atr, 1.0)
+    RSI_u := int(math.max(1, math.min(20, math.floor(RSI_risk / (RSI_dist * RSI_pv) + 0.5))))
+    q = RSI_u * (RSI_bmult > 1 and RSI_hot ? RSI_bmult : 1)
+    RSI_added := RSI_bmult <= 1 or RSI_hot
+    RSI_dir := d
+    RSI_e0 := na
+    RSI_eBar := bar_index + 1
+    tgtT = RSI_tpA > 0 ? RSI_tpA * RSI_a / syminfo.mintick : na
+    if d > 0
+        RSI_bk.entry("L", 1, q, na, na, "")
+        RSI_bk.exit("xL", "L", na, na, tgtT, RSI_dist / syminfo.mintick, na, na)
+        RSI_bk.exit("xL2", "L2", na, na, tgtT, RSI_dist / syminfo.mintick, na, na)
+    else
+        RSI_bk.entry("S", -1, q, na, na, "")
+        RSI_bk.exit("xS", "S", na, na, tgtT, RSI_dist / syminfo.mintick, na, na)
+        RSI_bk.exit("xS2", "S2", na, na, tgtT, RSI_dist / syminfo.mintick, na, na)
+use_STO = input.bool(true, "Trade ZS_1D_stoch", group="Strategies on this chart")
+var VBook STO_bk = f_newBook("STO", false, 2.5, 1.0, 2, 0)
+STO_bk.process()
+int STO_bk_nC = STO_bk.nClosed()
+float STO_bk_ps = STO_bk.pos()
+float STO_bk_avg = STO_bk.avg()
+int STO_bk_fb = STO_bk.firstBar()
+float STO_bk_fp = STO_bk.firstPx()
+string STO_bk_fi = STO_bk.firstId()
+STO_which = input.string("2 Stoch cross", "Strategy", options=["1 RSI21 x 50", "2 Stoch cross", "3 Donchian 10"], group="STO")
+STO_riskIn = input.float(0, "Risk $ per trade (0 = portfolio default: 1550 / 1670 / 362)", group="STO")
+STO_s = STO_which == "1 RSI21 x 50" ? 1 : STO_which == "2 Stoch cross" ? 2 : 3
+STO_risk = STO_riskIn > 0 ? STO_riskIn : STO_s == 1 ? 1550 : STO_s == 2 ? 1670 : 362
+STO_slA = STO_s == 1 ? 1.0 : STO_s == 2 ? 1.0 : 6.0
+STO_tpA = STO_s == 1 ? 6.0 : STO_s == 2 ? 2.0 : 4.0
+STO_trA = STO_s == 1 ? 6.0 : STO_s == 2 ? 4.0 : 6.0
+STO_beA = STO_s == 1 ? 1.0 : STO_s == 2 ? 1.0 : 0.0
+STO_hold = STO_s == 1 ? 10 : STO_s == 2 ? 5 : 10
+STO_flip = STO_s == 1
+STO_bmult = STO_s == 3 ? 3 : 1
+STO_pv = 50.0
+STO_atr = ta.atr(14)
+[STO_diP, STO_diM, STO_adx] = ta.dmi(14, 14)
+STO_r21 = ta.rsi(close, 21)
+STO_e5 = ta.ema(close, 5)
+STO_e20 = ta.ema(close, 20)
+STO_k = ta.sma(ta.stoch(close, high, low, 5), 3)
+STO_dK = ta.sma(STO_k, 3)
+STO_hh = ta.highest(high, 10)[1]
+STO_ll = ta.lowest(low, 10)[1]
+STO_hot = volume >= 1.5 * ta.sma(volume, 10)[1]
+STO_longSig = STO_s == 1 ? ta.crossover(STO_r21, 50) and close > STO_e5 and STO_adx < 27.5 : STO_s == 2 ? ta.crossover(STO_k, STO_dK) and STO_k[1] < 30 and STO_adx < 22.5 and close > hlc3 : close > STO_hh and close[1] <= STO_hh[1] and close > hlc3 and close > STO_e20
+STO_shortSig = STO_s == 1 ? ta.crossunder(STO_r21, 50) and close < STO_e5 and STO_adx < 27.5 : STO_s == 2 ? ta.crossunder(STO_k, STO_dK) and STO_k[1] > 70 and STO_adx < 22.5 and close < hlc3 : close < STO_ll and close[1] >= STO_ll[1] and close < hlc3 and close < STO_e20
+var int STO_dir = 0
+var float STO_a = na
+var float STO_dist = na
+var float STO_stp = na
+var float STO_best = na
+var float STO_e0 = na
+var int STO_u = 0
+var int STO_eBar = na
+var bool STO_added = true
+STO_pos = STO_bk_ps
+if STO_pos == 0 and STO_dir != 0 and bar_index >= STO_eBar
+    STO_dir := 0
+STO_exitNow = false
+if STO_pos != 0 and STO_dir != 0
+    if na(STO_e0)
+        STO_e0 := STO_bk_fp
+        STO_stp := STO_e0 - STO_dir * STO_dist
+        STO_best := STO_e0
+    STO_best := STO_dir > 0 ? math.max(STO_best, high) : math.min(STO_best, low)
+    if STO_trA > 0
+        ns = STO_best - STO_dir * STO_trA * STO_a
+        if STO_dir * (ns - STO_stp) > 0
+            STO_stp := ns
+    if STO_beA > 0 and STO_dir * (STO_best - STO_e0) >= STO_beA * STO_a and STO_dir * (STO_e0 - STO_stp) > 0
+        STO_stp := STO_e0
+    tgt = STO_tpA > 0 ? STO_e0 + STO_dir * STO_tpA * STO_a : na
+    if STO_dir > 0
+        STO_bk.exit("xL", "L", na, na, na, na, tgt, STO_stp)
+        STO_bk.exit("xL2", "L2", na, na, na, na, tgt, STO_stp)
+    else
+        STO_bk.exit("xS", "S", na, na, na, na, tgt, STO_stp)
+        STO_bk.exit("xS2", "S2", na, na, na, na, tgt, STO_stp)
+    if not STO_added
+        if STO_hot
+            STO_bk.entry(STO_dir > 0 ? "L2" : "S2", STO_dir > 0 ? 1 : -1, STO_u * (STO_bmult - 1), na, na, "")
+            STO_added := true
+        else if bar_index - STO_eBar >= 1
+            STO_added := true
+    if STO_hold > 0 and bar_index - STO_eBar + 1 >= STO_hold
+        STO_exitNow := true
+    if STO_flip and (STO_dir > 0 ? STO_shortSig : STO_longSig)
+        STO_exitNow := true
+    if STO_exitNow
+        STO_bk.closeAll(false)
+        STO_dir := 0
+if STO_dir == 0 and not na(STO_atr) and bar_index > 60 and (STO_longSig or STO_shortSig) and (STO_pos == 0 or STO_exitNow)
+    d = STO_longSig ? 1 : -1
+    STO_a := STO_atr
+    STO_dist := math.max(STO_slA * STO_atr, 1.0)
+    STO_u := int(math.max(1, math.min(20, math.floor(STO_risk / (STO_dist * STO_pv) + 0.5))))
+    q = STO_u * (STO_bmult > 1 and STO_hot ? STO_bmult : 1)
+    STO_added := STO_bmult <= 1 or STO_hot
+    STO_dir := d
+    STO_e0 := na
+    STO_eBar := bar_index + 1
+    tgtT = STO_tpA > 0 ? STO_tpA * STO_a / syminfo.mintick : na
+    if d > 0
+        STO_bk.entry("L", 1, q, na, na, "")
+        STO_bk.exit("xL", "L", na, na, tgtT, STO_dist / syminfo.mintick, na, na)
+        STO_bk.exit("xL2", "L2", na, na, tgtT, STO_dist / syminfo.mintick, na, na)
+    else
+        STO_bk.entry("S", -1, q, na, na, "")
+        STO_bk.exit("xS", "S", na, na, tgtT, STO_dist / syminfo.mintick, na, na)
+        STO_bk.exit("xS2", "S2", na, na, tgtT, STO_dist / syminfo.mintick, na, na)
+use_DON = input.bool(true, "Trade ZS_1D_donchian", group="Strategies on this chart")
+var VBook DON_bk = f_newBook("DON", false, 2.5, 1.0, 2, 0)
+DON_bk.process()
+int DON_bk_nC = DON_bk.nClosed()
+float DON_bk_ps = DON_bk.pos()
+float DON_bk_avg = DON_bk.avg()
+int DON_bk_fb = DON_bk.firstBar()
+float DON_bk_fp = DON_bk.firstPx()
+string DON_bk_fi = DON_bk.firstId()
+DON_which = input.string("3 Donchian 10", "Strategy", options=["1 RSI21 x 50", "2 Stoch cross", "3 Donchian 10"], group="DON")
+DON_riskIn = input.float(0, "Risk $ per trade (0 = portfolio default: 1550 / 1670 / 362)", group="DON")
+DON_s = DON_which == "1 RSI21 x 50" ? 1 : DON_which == "2 Stoch cross" ? 2 : 3
+DON_risk = DON_riskIn > 0 ? DON_riskIn : DON_s == 1 ? 1550 : DON_s == 2 ? 1670 : 362
+DON_slA = DON_s == 1 ? 1.0 : DON_s == 2 ? 1.0 : 6.0
+DON_tpA = DON_s == 1 ? 6.0 : DON_s == 2 ? 2.0 : 4.0
+DON_trA = DON_s == 1 ? 6.0 : DON_s == 2 ? 4.0 : 6.0
+DON_beA = DON_s == 1 ? 1.0 : DON_s == 2 ? 1.0 : 0.0
+DON_hold = DON_s == 1 ? 10 : DON_s == 2 ? 5 : 10
+DON_flip = DON_s == 1
+DON_bmult = DON_s == 3 ? 3 : 1
+DON_pv = 50.0
+DON_atr = ta.atr(14)
+[DON_diP, DON_diM, DON_adx] = ta.dmi(14, 14)
+DON_r21 = ta.rsi(close, 21)
+DON_e5 = ta.ema(close, 5)
+DON_e20 = ta.ema(close, 20)
+DON_k = ta.sma(ta.stoch(close, high, low, 5), 3)
+DON_dK = ta.sma(DON_k, 3)
+DON_hh = ta.highest(high, 10)[1]
+DON_ll = ta.lowest(low, 10)[1]
+DON_hot = volume >= 1.5 * ta.sma(volume, 10)[1]
+DON_longSig = DON_s == 1 ? ta.crossover(DON_r21, 50) and close > DON_e5 and DON_adx < 27.5 : DON_s == 2 ? ta.crossover(DON_k, DON_dK) and DON_k[1] < 30 and DON_adx < 22.5 and close > hlc3 : close > DON_hh and close[1] <= DON_hh[1] and close > hlc3 and close > DON_e20
+DON_shortSig = DON_s == 1 ? ta.crossunder(DON_r21, 50) and close < DON_e5 and DON_adx < 27.5 : DON_s == 2 ? ta.crossunder(DON_k, DON_dK) and DON_k[1] > 70 and DON_adx < 22.5 and close < hlc3 : close < DON_ll and close[1] >= DON_ll[1] and close < hlc3 and close < DON_e20
+var int DON_dir = 0
+var float DON_a = na
+var float DON_dist = na
+var float DON_stp = na
+var float DON_best = na
+var float DON_e0 = na
+var int DON_u = 0
+var int DON_eBar = na
+var bool DON_added = true
+DON_pos = DON_bk_ps
+if DON_pos == 0 and DON_dir != 0 and bar_index >= DON_eBar
+    DON_dir := 0
+DON_exitNow = false
+if DON_pos != 0 and DON_dir != 0
+    if na(DON_e0)
+        DON_e0 := DON_bk_fp
+        DON_stp := DON_e0 - DON_dir * DON_dist
+        DON_best := DON_e0
+    DON_best := DON_dir > 0 ? math.max(DON_best, high) : math.min(DON_best, low)
+    if DON_trA > 0
+        ns = DON_best - DON_dir * DON_trA * DON_a
+        if DON_dir * (ns - DON_stp) > 0
+            DON_stp := ns
+    if DON_beA > 0 and DON_dir * (DON_best - DON_e0) >= DON_beA * DON_a and DON_dir * (DON_e0 - DON_stp) > 0
+        DON_stp := DON_e0
+    tgt = DON_tpA > 0 ? DON_e0 + DON_dir * DON_tpA * DON_a : na
+    if DON_dir > 0
+        DON_bk.exit("xL", "L", na, na, na, na, tgt, DON_stp)
+        DON_bk.exit("xL2", "L2", na, na, na, na, tgt, DON_stp)
+    else
+        DON_bk.exit("xS", "S", na, na, na, na, tgt, DON_stp)
+        DON_bk.exit("xS2", "S2", na, na, na, na, tgt, DON_stp)
+    if not DON_added
+        if DON_hot
+            DON_bk.entry(DON_dir > 0 ? "L2" : "S2", DON_dir > 0 ? 1 : -1, DON_u * (DON_bmult - 1), na, na, "")
+            DON_added := true
+        else if bar_index - DON_eBar >= 1
+            DON_added := true
+    if DON_hold > 0 and bar_index - DON_eBar + 1 >= DON_hold
+        DON_exitNow := true
+    if DON_flip and (DON_dir > 0 ? DON_shortSig : DON_longSig)
+        DON_exitNow := true
+    if DON_exitNow
+        DON_bk.closeAll(false)
+        DON_dir := 0
+if DON_dir == 0 and not na(DON_atr) and bar_index > 60 and (DON_longSig or DON_shortSig) and (DON_pos == 0 or DON_exitNow)
+    d = DON_longSig ? 1 : -1
+    DON_a := DON_atr
+    DON_dist := math.max(DON_slA * DON_atr, 1.0)
+    DON_u := int(math.max(1, math.min(20, math.floor(DON_risk / (DON_dist * DON_pv) + 0.5))))
+    q = DON_u * (DON_bmult > 1 and DON_hot ? DON_bmult : 1)
+    DON_added := DON_bmult <= 1 or DON_hot
+    DON_dir := d
+    DON_e0 := na
+    DON_eBar := bar_index + 1
+    tgtT = DON_tpA > 0 ? DON_tpA * DON_a / syminfo.mintick : na
+    if d > 0
+        DON_bk.entry("L", 1, q, na, na, "")
+        DON_bk.exit("xL", "L", na, na, tgtT, DON_dist / syminfo.mintick, na, na)
+        DON_bk.exit("xL2", "L2", na, na, tgtT, DON_dist / syminfo.mintick, na, na)
+    else
+        DON_bk.entry("S", -1, q, na, na, "")
+        DON_bk.exit("xS", "S", na, na, tgtT, DON_dist / syminfo.mintick, na, na)
+        DON_bk.exit("xS2", "S2", na, na, tgtT, DON_dist / syminfo.mintick, na, na)
+strategy.cancel_all()
+RSI_bk.closeFill()
+STO_bk.closeFill()
+DON_bk.closeFill()
+float vNet = 0.0
+vNet += use_RSI ? RSI_bk.pos() : 0
+vNet += use_STO ? STO_bk.pos() : 0
+vNet += use_DON ? DON_bk.pos() : 0
+float vDiff = vNet - strategy.position_size
+if vDiff != 0
+    strategy.order("sync", vDiff > 0 ? strategy.long : strategy.short, math.abs(vDiff))
+if use_RSI
+    RSI_bk.mirror(0)
+if use_STO
+    STO_bk.mirror(0)
+if use_DON
+    DON_bk.mirror(0)
+float eqAll = 0.0
+float eq_RSI_bk = RSI_bk.equity()
+eqAll += use_RSI ? eq_RSI_bk : 0
+RSI_bk.peak := math.max(RSI_bk.peak, eq_RSI_bk)
+RSI_bk.dd := math.max(RSI_bk.dd, RSI_bk.peak - eq_RSI_bk)
+float eq_STO_bk = STO_bk.equity()
+eqAll += use_STO ? eq_STO_bk : 0
+STO_bk.peak := math.max(STO_bk.peak, eq_STO_bk)
+STO_bk.dd := math.max(STO_bk.dd, STO_bk.peak - eq_STO_bk)
+float eq_DON_bk = DON_bk.equity()
+eqAll += use_DON ? eq_DON_bk : 0
+DON_bk.peak := math.max(DON_bk.peak, eq_DON_bk)
+DON_bk.dd := math.max(DON_bk.dd, DON_bk.peak - eq_DON_bk)
+var float pkAll = 0.0
+var float ddAll = 0.0
+pkAll := math.max(pkAll, eqAll)
+ddAll := math.max(ddAll, pkAll - eqAll)
+plot(eqAll, "Total equity (books)", display=display.data_window)
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 5, 5, bgcolor=color.new(color.black, 20), border_width=1)
+    table.cell(tb, 0, 0, "Strategy", text_color=color.white)
+    table.cell(tb, 1, 0, "Trades", text_color=color.white)
+    table.cell(tb, 2, 0, "Net $", text_color=color.white)
+    table.cell(tb, 3, 0, "Max DD $", text_color=color.white)
+    table.cell(tb, 4, 0, "Net / DD", text_color=color.white)
+    table.cell(tb, 0, 1, "ZS_1D_rsi21", text_color=color.white)
+    table.cell(tb, 1, 1, str.tostring(RSI_bk.rounds), text_color=color.white)
+    table.cell(tb, 2, 1, str.tostring(eq_RSI_bk, "#,###"), text_color=color.white)
+    table.cell(tb, 3, 1, str.tostring(RSI_bk.dd, "#,###"), text_color=color.white)
+    table.cell(tb, 4, 1, RSI_bk.dd > 0 ? str.tostring(eq_RSI_bk / RSI_bk.dd, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 2, "ZS_1D_stoch", text_color=color.white)
+    table.cell(tb, 1, 2, str.tostring(STO_bk.rounds), text_color=color.white)
+    table.cell(tb, 2, 2, str.tostring(eq_STO_bk, "#,###"), text_color=color.white)
+    table.cell(tb, 3, 2, str.tostring(STO_bk.dd, "#,###"), text_color=color.white)
+    table.cell(tb, 4, 2, STO_bk.dd > 0 ? str.tostring(eq_STO_bk / STO_bk.dd, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 3, "ZS_1D_donchian", text_color=color.white)
+    table.cell(tb, 1, 3, str.tostring(DON_bk.rounds), text_color=color.white)
+    table.cell(tb, 2, 3, str.tostring(eq_DON_bk, "#,###"), text_color=color.white)
+    table.cell(tb, 3, 3, str.tostring(DON_bk.dd, "#,###"), text_color=color.white)
+    table.cell(tb, 4, 3, DON_bk.dd > 0 ? str.tostring(eq_DON_bk / DON_bk.dd, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 4, "TOTAL (net position)", text_color=color.yellow)
+    table.cell(tb, 1, 4, str.tostring((use_RSI ? RSI_bk.rounds : 0) + (use_STO ? STO_bk.rounds : 0) + (use_DON ? DON_bk.rounds : 0)), text_color=color.yellow)
+    table.cell(tb, 2, 4, str.tostring(eqAll, "#,###"), text_color=color.yellow)
+    table.cell(tb, 3, 4, str.tostring(ddAll, "#,###"), text_color=color.yellow)
+    table.cell(tb, 4, 4, ddAll > 0 ? str.tostring(eqAll / ddAll, "0.00") : "-", text_color=color.yellow)

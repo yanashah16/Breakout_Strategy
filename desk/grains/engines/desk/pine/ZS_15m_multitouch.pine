@@ -1,0 +1,331 @@
+//@version=6
+// ZS_15m_multitouch -- TradingView version of yaml\ZS\grain\ZS_15m_multitouch.yaml
+// Chart: CBOT:ZS1!, 15 minutes. Made by grain_search/make_grain_pine.py: change the yaml and run it again.
+//
+// ZS_15m_multitouch  - grain search 2026-12-13   LUCK CHECK: SLIGHTLY ABOVE LUCK
+// REALISTIC (fills: realistic, commission 2.5 $ + 0.5 tick per fill): trades 358, win 26.5%, avg +0.445R, net +159.4R, max DD 10.6R, net/DD 15.03, PF 1.55
+//   years in profit 11/11, worst year +1.8R, 2024-26 +46.0R, neighbour exits median net/DD 11.92
+//   by year (trades/net R): 2016:8/+10.1 2017:22/+26.1 2018:28/+15.8 2019:19/+13.5 2020:30/+9.1 2021:53/+10.0 2022:52/+13.2 2023:40/+15.6 2024:41/+24.5 2025:34/+19.8 2026:31/+1.8
+// Luck: the same search on coin-flip sides (no edge possible) reached null best net/DD 12.97 in this cell.
+//   Transfer test: not available for this cell.
+// Same settings with exact fills (fills: exact): net/DD 16.21 with costs, 19.18 with costs 0
+// Entry changes from the basic pattern: {"pivot_bars": 3, "trade_hours": "09:30-16:00", "risk_max_atr": 3.0, "min_risk_atr": 1.5}
+//
+// Costs: $15 per contract per fill = $2.50 commission + 1 tick slippage (Pine's own slippage only takes whole ticks).
+// Contracts are whole numbers: with a wide stop $1,000 buys 1-2 contracts and the TP1 split is coarse (1 contract leaves at TP1).
+//   To compare with the report use the table (results in R) with a large 'Risk per trade', e.g. 100000.
+strategy("ZS_15m_multitouch", overlay=true, process_orders_on_close=true, pyramiding=0, initial_capital=100000,
+     currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=15, slippage=0,
+     margin_long=0, margin_short=0, max_labels_count=500, max_bars_back=1000)
+feeUsd      = 15                                           // = commission_value, for the results in R
+// ---------------------------------------------------------------- inputs
+pivotBars   = input.int(3, "Pivot bars each side", group="Pattern")
+promAtr     = input.float(0.0, "Pivot prominence (x ATR)", group="Pattern")
+maxPiv      = input.int(16, "Pivots kept", group="Pattern")
+minTouch    = input.int(3, "Min touches", group="Pattern")
+minGap      = input.int(0, "Min bars between touches", group="Pattern")
+tolAtr      = input.float(0.35, "Touch tolerance / zone (x ATR)", group="Pattern")
+slopeMin    = input.float(0.0, "Min slope (ATR per bar)", group="Pattern")
+slopeMax    = input.float(1.0, "Max slope (ATR per bar)", group="Pattern")
+minSpan     = input.int(9, "Min line length (bars)", group="Pattern")
+breakAtr    = input.float(0.0, "Break beyond the line (x ATR)", group="Pattern")
+riskMin     = input.float(0.3, "Min pattern stop (x ATR)", group="Pattern")
+riskMax     = input.float(3.0, "Max pattern stop (x ATR)", group="Pattern")
+atrLen      = input.int(14, "ATR length", group="Pattern")
+useL        = input.bool(true, "Longs", group="Filters")
+useS        = input.bool(true, "Shorts", group="Filters")
+tradeHours  = input.string("09:30-16:00", "Entry hours, New York (empty = all)", group="Filters")
+minRisk     = input.float(1.5, "Min pattern stop + 0.1 ATR (x ATR)", group="Filters")
+slAtr       = input.float(3.0, "Stop (x ATR)", group="Exit")
+capPct      = input.float(0.5, "Stop cap (% of price)", group="Exit")
+minStopTk   = input.int(16, "Skip trades with a stop under N ticks", group="Exit")
+tp1R        = input.float(6.0, "TP1 (R)", group="Exit")
+fracPct     = input.float(50.0, "TP1 size (%)", group="Exit")
+lockR       = input.float(0.0, "Stop after TP1 (entry + x R)", group="Exit")
+trailAtr    = input.float(8.0, "Trail after TP1 (x ATR)", group="Exit")
+maxHoldMin  = input.int(4320, "Max hold (minutes of bars)", group="Exit")
+riskUsd     = input.float(1000.0, "Risk per trade ($)", group="Sizing / display")
+showLabels  = input.bool(true, "Result labels", group="Sizing / display")
+
+// ---------------------------------------------------------------- helpers
+tick  = syminfo.mintick
+// $ per 1.0 price move per contract. ZC / ZS are quoted in US cents (USX), so TradingView's point value is in cents.
+pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+atrv  = ta.atr(atrLen)
+f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+f_inHours(int m, string w) =>                                        // w = "18:00-09:30" New York, "" = all hours
+    bool ok = true
+    if str.length(w) == 11
+        int a = f_hm(str.substring(w, 0, 5))
+        int b = f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+tfMin = int(timeframe.in_seconds() / 60)
+// open time of the NEXT bar: grains pause 08:45-09:30 and 14:20-20:00 New York
+f_next(int m) =>
+    int n = (m + tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / tfMin)) * tfMin : n >= 860 and n < 1200 ? 1200 : n
+f_stopTk(float p, int d) => d == 1 ? math.floor(p / tick + 1e-9) * tick : math.ceil(p / tick - 1e-9) * tick
+
+// ---------------------------------------------------------------- pattern
+// rising support through pivot lows; a close below it = SHORT. Longs = the same on mirrored prices (falling resistance).
+f_multi(float h, float x, float c) =>
+    var array<int>   pB = array.new_int()
+    var array<float> pX = array.new_float()
+    var array<float> pA = array.new_float()
+    var bool  active = false
+    var int   la = -1
+    var float lx = na
+    var float ls = na
+    var float hiT = na                                               // highest high since the line's last touch
+    float lvl = na
+    float stp = na
+    hiT := math.max(nz(hiT, h), h)
+    if bar_index > 5 * pivotBars + 3 and not na(atrv) and atrv > 0
+        bool piv = true
+        for k = 0 to 2 * pivotBars
+            if k != pivotBars and x[k] <= x[pivotBars]
+                piv := false
+                break
+        if piv and promAtr > 0
+            float m1 = h[pivotBars + 1]
+            for k = pivotBars + 1 to 4 * pivotBars
+                m1 := math.max(m1, h[k])
+            float m2 = h
+            for k = 0 to pivotBars
+                m2 := math.max(m2, h[k])
+            if math.min(m1, m2) - x[pivotBars] < promAtr * atrv[pivotBars]
+                piv := false
+        if piv
+            array.unshift(pB, bar_index - pivotBars)
+            array.unshift(pX, x[pivotBars])
+            array.unshift(pA, atrv[pivotBars])
+            if array.size(pB) > maxPiv
+                array.pop(pB)
+                array.pop(pX)
+                array.pop(pA)
+            int n = array.size(pB)
+            int j = bar_index - pivotBars
+            int bT = 0
+            int bA = -1
+            float bX = na
+            float bM = na
+            int bL = 0
+            if n > 1
+                for u = 1 to n - 1
+                    int a = array.get(pB, u)
+                    if j - a > 400
+                        break
+                    float xa = array.get(pX, u)
+                    for v = 0 to u - 1
+                        int b = array.get(pB, v)
+                        if b - a < minSpan
+                            continue
+                        float m = (array.get(pX, v) - xa) / (b - a)
+                        float sa = m / atrv[pivotBars]
+                        if sa < slopeMin or sa > slopeMax
+                            continue
+                        int t = 0
+                        int lc = -1000000000
+                        for w = u to 0
+                            int p = array.get(pB, w)
+                            if math.abs(array.get(pX, w) - (xa + m * (p - a))) <= tolAtr * array.get(pA, w) and p - lc >= minGap
+                                t += 1
+                                lc := p
+                        int lt = math.max(lc, a)
+                        if t < minTouch or not (t > bT or (t == bT and b > bL))
+                            continue
+                        bool ok = true
+                        for k = bar_index - a to 0                   // no close beyond the line since its 1st pivot
+                            if c[k] < xa + m * (bar_index - k - a) - tolAtr * atrv[k]
+                                ok := false
+                                break
+                        if ok
+                            bT := t
+                            bA := a
+                            bX := xa
+                            bM := m
+                            bL := lt
+            if bT >= minTouch
+                active := true
+                la := bA
+                lx := bX
+                ls := bM
+                hiT := h
+                for k = bar_index - bL to 0
+                    hiT := math.max(hiT, h[k])
+        if active and c < lx + ls * (bar_index - la) - breakAtr * atrv
+            active := false
+            lvl := c
+            stp := hiT
+    [lvl, stp]
+[sigS, stpS] = f_multi(high, low, close)
+[sL_, tL_] = f_multi(-low, -high, -close)
+sigL = -sL_
+stpL = -tL_
+ancL = bar_index
+ancS = bar_index
+
+// filters
+okL = useL and
+     (sigL - stpL) / atrv >= riskMin and (sigL - stpL) / atrv <= riskMax and
+     (sigL - stpL) / atrv + 0.1 >= minRisk
+okS = useS and
+     (stpS - sigS) / atrv >= riskMin and (stpS - sigS) / atrv <= riskMax and
+     (stpS - sigS) / atrv + 0.1 >= minRisk
+sigL := okL ? sigL : na
+sigS := okS ? sigS : na
+
+// ---------------------------------------------------------------- trade state
+var int   dir     = 0
+var int   eBar    = na
+var float ePx     = na
+var float risk    = na
+var float sigAtr  = na
+var float stopPx  = na
+var float tpPx    = na
+var float best    = na
+var bool  tp1Done = false
+var int   qtyAll  = 0
+var int   tp1Qty  = 0
+var int   lastExit = -1
+var int   timeBar = na
+var int   ctSeen  = 0
+var int   ctBook  = 0
+// the pending orders (long / short)
+var float pDistL = na
+var float pDistS = na
+var float pAtr   = na
+var int   pQL = 0
+var int   pQS = 0
+// results in R (this is what to compare with REPORT.md)
+var int   nT = 0
+var int   nW = 0
+var float sumR = 0.0
+var float peakR = 0.0
+var float ddR = 0.0
+maxBars = int(math.floor(maxHoldMin / tfMin))
+f_tp1Qty(int q) => q >= 2 and fracPct < 100 ? math.min(q - 1, math.max(1, int(math.round(q * fracPct / 100)))) : q
+// TradingView books trades on the first chart day without the cents -> $ rate (100 x too large): no entries in the first 5 days
+var int t0 = time
+warm = time - t0 > 5 * 86400000
+
+// trade finished (also one that opened and closed between two script runs)
+bool flatNow = strategy.position_size == 0 and (dir != 0 or strategy.closedtrades > ctSeen)
+if flatNow
+    d_  = dir != 0 ? dir : strategy.closedtrades.size(strategy.closedtrades - 1) > 0 ? 1 : -1
+    rk_ = d_ == 1 ? pDistL * pQL : pDistS * pQS
+    float pts = 0.0                                                  // from the prices, so no currency conversion is involved
+    for k = ctBook to strategy.closedtrades - 1
+        s_ = strategy.closedtrades.size(k)
+        pts += s_ * (strategy.closedtrades.exit_price(k) - strategy.closedtrades.entry_price(k)) - 2 * math.abs(s_) * feeUsd / pvUsd
+    ctBook := strategy.closedtrades
+    rr  = pts / rk_
+    nT += 1
+    nW += rr > 0 ? 1 : 0
+    sumR += rr
+    peakR := math.max(peakR, sumR)
+    ddR := math.max(ddR, peakR - sumR)
+    lastExit := na(timeBar) ? bar_index : timeBar
+    if showLabels
+        label.new(lastExit, d_ == 1 ? high : low, (rr >= 0 ? "+" : "") + str.tostring(rr, "0.00") + "R",
+             style=d_ == 1 ? label.style_label_down : label.style_label_up,
+             color=rr >= 0 ? color.new(color.green, 10) : color.new(color.red, 10), textcolor=color.white, size=size.tiny)
+    dir := 0
+    tp1Done := false
+    timeBar := na
+ctSeen := strategy.closedtrades
+
+// new position -> levels from the real fill, on ticks against the trade
+if dir == 0 and strategy.position_size != 0
+    dir     := strategy.position_size > 0 ? 1 : -1
+    eBar    := strategy.opentrades.entry_bar_index(0)
+    ePx     := strategy.position_avg_price
+    risk    := dir == 1 ? pDistL : pDistS
+    sigAtr  := pAtr
+    qtyAll  := dir == 1 ? pQL : pQS
+    tp1Qty  := f_tp1Qty(qtyAll)
+    stopPx  := ePx - dir * math.ceil(risk / tick - 1e-9) * tick
+    tpPx    := ePx + dir * math.ceil(tp1R * risk / tick - 1e-9) * tick
+    best    := ePx
+    tp1Done := false
+
+// manage (python order: stop, TP1 -> lock, best price, trail; a moved stop is active from the next bar)
+if dir != 0
+    if not tp1Done and (dir == 1 ? high >= tpPx : low <= tpPx)
+        tp1Done := true
+        lk = f_stopTk(ePx + dir * lockR * risk, dir)
+        stopPx := dir == 1 ? math.max(stopPx, lk) : math.min(stopPx, lk)
+    best := dir == 1 ? math.max(best, high) : math.min(best, low)
+    if tp1Done
+        tl = f_stopTk(best - dir * trailAtr * sigAtr, dir)
+        stopPx := dir == 1 ? math.max(stopPx, tl) : math.min(stopPx, tl)
+    id = dir == 1 ? "Long" : "Short"
+    if bar_index - eBar >= maxBars
+        strategy.close_all(comment="Time", immediately=true)
+        timeBar := bar_index
+    else if not tp1Done and tp1Qty < qtyAll
+        strategy.exit("TP1", id, qty=tp1Qty, limit=tpPx, stop=stopPx, comment_profit="TP1", comment_loss="SL")
+        strategy.exit("Rest", id, qty=qtyAll - tp1Qty, stop=stopPx, comment_loss="SL")
+    else if not tp1Done
+        strategy.exit("Rest", id, qty=qtyAll, limit=tpPx, stop=stopPx, comment_profit="TP1", comment_loss="SL")
+    else
+        strategy.cancel("TP1")
+        strategy.exit("Rest", id, stop=stopPx, comment_loss="Trail")
+
+// ---------------------------------------------------------------- entries
+f_dist(float lv) => math.min(slAtr * atrv, capPct * lv / 100)
+f_qty(float dist) => math.max(1, int(math.round(riskUsd / (dist * pvUsd))))
+// exits are sent with the entry, so they already protect the first bar
+f_exits(string id, int q, float dist) =>
+    int slT = int(math.ceil(dist / tick - 1e-9))
+    int tpT = int(math.ceil(tp1R * dist / tick - 1e-9))
+    int t1  = f_tp1Qty(q)
+    if t1 < q
+        strategy.exit("TP1", id, qty=t1, profit=tpT, loss=slT, comment_profit="TP1", comment_loss="SL")
+        strategy.exit("Rest", id, qty=q - t1, loss=slT, comment_loss="SL")
+    else
+        strategy.exit("Rest", id, qty=q, profit=tpT, loss=slT, comment_profit="TP1", comment_loss="SL")
+
+// market entry at the close of the signal bar; one trade per pattern
+var int usedL = -1
+var int usedS = -1
+okBar = f_inHours(nyMin, tradeHours)
+goL = okBar and not na(sigL) and ancL != usedL
+goS = okBar and not na(sigS) and ancS != usedS
+if goL
+    usedL := ancL
+if goS
+    usedS := ancS
+canEnter = warm and dir == 0 and strategy.position_size == 0 and bar_index > lastExit and atrv > 0 and f_dist(close) >= minStopTk * tick
+if canEnter and (goL or goS)
+    pAtr := atrv
+    if goL
+        pDistL := f_dist(close)
+        pQL := f_qty(pDistL)
+        strategy.entry("Long", strategy.long, qty=pQL)
+        f_exits("Long", pQL, pDistL)
+    else
+        pDistS := f_dist(close)
+        pQS := f_qty(pDistS)
+        strategy.entry("Short", strategy.short, qty=pQS)
+        f_exits("Short", pQS, pDistS)
+
+// ---------------------------------------------------------------- plots + results in R
+plot(dir != 0 ? stopPx : na, "Stop / trail", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(dir != 0 and not tp1Done ? tpPx : na, "TP1", color=color.green, style=plot.style_linebr)
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 2, 6, bgcolor=color.new(color.black, 20), border_width=1)
+    table.cell(tb, 0, 0, "Trades", text_color=color.white)
+    table.cell(tb, 1, 0, str.tostring(nT), text_color=color.white)
+    table.cell(tb, 0, 1, "Win %", text_color=color.white)
+    table.cell(tb, 1, 1, str.tostring(100.0 * nW / math.max(nT, 1), "0.0"), text_color=color.white)
+    table.cell(tb, 0, 2, "Net R", text_color=color.white)
+    table.cell(tb, 1, 2, str.tostring(sumR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 3, "Max DD R", text_color=color.white)
+    table.cell(tb, 1, 3, str.tostring(ddR, "0.0"), text_color=color.white)
+    table.cell(tb, 0, 4, "Net / DD", text_color=color.white)
+    table.cell(tb, 1, 4, ddR > 0 ? str.tostring(sumR / ddR, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 5, "Timeframe", text_color=color.white)
+    table.cell(tb, 1, 5, tfMin == 15 ? "OK" : "USE 15m", text_color=tfMin == 15 ? color.lime : color.red)

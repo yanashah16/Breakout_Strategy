@@ -17,7 +17,12 @@
   "SIL": {"exchange": "COMEX", "point_value": 1000,  "tick": 0.005,  "months": "HKNUZ",        "roll": "month_before", "roll_days": 5,  "iv": "VXSLV", "signal": "SI", "ib_symbol": "SI", "trading_class": "SIL", "name": "Micro Silver (1,000 oz)"},
   "CL":  {"exchange": "NYMEX", "point_value": 1000,  "tick": 0.01,   "months": "FGHJKMNQUVXZ", "roll": "energy",       "roll_days": 7,  "iv": "OVX", "name": "Crude Oil"},
   "MCL": {"exchange": "NYMEX", "point_value": 100,   "tick": 0.01,   "months": "FGHJKMNQUVXZ", "roll": "energy",       "roll_days": 7,  "iv": "OVX", "signal": "CL",  "name": "Micro Crude Oil"},
-  "ZC":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "HKNUZ",        "roll": "month_before", "roll_days": 15, "name": "Corn"},
-  "ZS":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "FHKNQUX",      "roll": "month_before", "roll_days": 15, "name": "Soybeans"},
-  "ZW":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "HKNUZ",        "roll": "month_before", "roll_days": 15, "name": "Chicago Wheat"}
+  "ZC":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "HKNZ",         "roll": "month_before", "roll_days": 20, "name": "Corn"},
+  "ZS":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "FHKNX",        "roll": "month_before", "roll_days": 20, "name": "Soybeans"},
+  "ZW":  {"exchange": "CBOT",  "point_value": 50,    "tick": 0.25,   "months": "HKNUZ",        "roll": "month_before", "roll_days": 20, "name": "Chicago Wheat"},
+  "ZL":  {"exchange": "CBOT",  "point_value": 600,   "tick": 0.01,   "months": "FHKNZ",        "roll": "month_before", "roll_days": 20, "name": "Soybean Oil"},
+  "ZM":  {"exchange": "CBOT",  "point_value": 100,   "tick": 0.1,    "months": "FHKNZ",        "roll": "month_before", "roll_days": 25, "name": "Soybean Meal"},
+  "KC":  {"exchange": "NYBOT", "point_value": 375,   "tick": 0.05,   "months": "HKNUZ",        "roll": "month_before", "roll_days": 23, "name": "Coffee C"},
+  "CC":  {"exchange": "NYBOT", "point_value": 10,    "tick": 1.0,    "months": "HKNUZ",        "roll": "month_before", "roll_days": 23, "name": "Cocoa"},
+  "SB":  {"exchange": "NYBOT", "point_value": 1120,  "tick": 0.01,   "months": "HKNV",         "roll": "month_before", "roll_days": 20, "name": "Sugar No. 11"}
 }

@@ -1,0 +1,185 @@
+//@version=6
+// ZS 15 minutes: buy the dip after a new high, sell the bounce after a new low, timed with candle patterns.
+// LONG : price just made a new 20-candle high and is above the session VWAP, then a BEARISH candle pattern appears with normal or higher volume
+//        -> buy limit 0.5 ATR under the close, valid 4 candles.   SHORT = the mirror, with a BULLISH pattern after a new 20-candle low, below VWAP.
+// SIZE: volume spike = candle volume at least 1.5x the average of the 5 candles before. Spike on the signal candle -> double entry. Spike on one of the
+//        3 candles after the entry candle -> add one normal size at the next open (same stop, same time exit, target 3R of the first entry). Max 5x normal.
+// Half off at 2R, then the stop of the runner goes to the entry price, runner target 3R (switch the split off for one 3R target).
+// Stop 0.6 x daily ATR, otherwise out at 14:00 New York two sessions later. One trade at a time.
+// Study: grain_candles/dip.py, scale.py, scale2.py, size.py, size2.py (2016-2026, $2.50 per side, 1 tick slippage on stops and timed exits).
+strategy("ZS 15m candle dip", "ZS candle dip", overlay=true, pyramiding=10, initial_capital=100000, currency=currency.USD, default_qty_type=strategy.fixed,
+     default_qty_value=1, close_entries_rule="ANY", commission_type=strategy.commission.cash_per_contract, commission_value=2.5, slippage=1, margin_long=0, margin_short=0, max_labels_count=500)
+g0 = "Size"
+unit    = input.int(2, "Contracts of a normal trade (even number when the split is on)", minval=1, group=g0)
+useDbl  = input.bool(true, "Double the entry when the signal candle has a volume spike", group=g0)
+maxAdd  = input.int(3, "Adds on volume spikes after the entry (0 = none)", minval=0, maxval=3, group=g0)
+addWin  = input.int(3, "Adds only in the first N candles after the entry candle", minval=1, group=g0)
+spkX    = input.float(1.5, "Volume spike = x the average of the 5 candles before", minval=1, step=0.25, group=g0)
+addR    = input.float(3.0, "Target of the adds (R, from the first entry)", minval=0.5, step=0.5, group=g0)
+g1 = "Signal"
+volMin  = input.float(1.0, "Volume at least (x normal for this time of day)", minval=0, step=0.25, group=g1)
+look    = input.int(20, "New high / low of the last N candles", minval=2, group=g1)
+useVwap = input.bool(true, "Long only above / short only below the session VWAP", group=g1)
+doLong  = input.bool(true, "Long", group=g1)
+doShort = input.bool(true, "Short", group=g1)
+g2 = "Trade"
+offAtr  = input.float(0.5, "Limit order this far from the close (x ATR 14)", minval=0, step=0.125, group=g2)
+waitB   = input.int(4, "Limit order valid for N candles", minval=1, group=g2)
+slD     = input.float(0.6, "Stop (x daily ATR 14)", minval=0.1, step=0.1, group=g2)
+tpR     = input.float(3.0, "Final target / runner target (R = x the stop)", minval=0.5, step=0.5, group=g2)
+split   = input.bool(true, "First target + runner", group=g2)
+t1R     = input.float(2.0, "First target (R), half of the contracts", minval=0.25, step=0.25, group=g2)
+toBe    = input.bool(true, "Runner: stop to the entry price after the first target", group=g2)
+maxDays = input.int(2, "Close at 14:00 New York after N more sessions", minval=0, group=g2)
+g3 = "Patterns (bearish ones time longs, bullish ones time shorts)"
+p1  = input.bool(true, "Engulfing", group=g3)
+p2  = input.bool(true, "Shooting star / Hammer", group=g3)
+p3  = input.bool(true, "Evening star / Morning star", group=g3)
+p4  = input.bool(true, "Dark cloud cover / Piercing line", group=g3)
+p5  = input.bool(true, "Three black crows / Three white soldiers", group=g3)
+p6  = input.bool(true, "Tweezer top / bottom", group=g3)
+p7  = input.bool(true, "Falling / Rising three methods", group=g3)
+p8  = input.bool(true, "Gravestone / Dragonfly doji (confirmed)", group=g3)
+p9  = input.bool(true, "Hanging man / Inverted hammer (confirmed)", group=g3)
+p10 = input.bool(true, "Harami (confirmed)", group=g3)
+
+// ---------------------------------------------------------------- context
+atrv = ta.atr(14)
+int nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int nyEnd = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+var map<int, float> slotAvg = map.new<int, float>()
+float oldV = slotAvg.get(nyMin)
+float rv = nz(oldV) > 0 ? nz(volume) / oldV : 0.0
+slotAvg.put(nyMin, na(oldV) ? nz(volume) : oldV + (nz(volume) - oldV) * 2 / 21)
+float relVol = math.max(rv, nz(rv[1]))
+bool spike = volume >= spkX * ta.sma(volume, 5)[1]
+dAtr = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead=barmerge.lookahead_on)     // finished sessions only, no repaint
+bool newDay = timeframe.change("D")
+var int sess = 0
+if newDay
+    sess += 1
+vw = ta.vwap(hlc3, newDay)
+
+// ---------------------------------------------------------------- the 10 bullish patterns; bearish = the same on upside-down prices. 0 = none
+f_pat(float o, float h, float l, float c) =>
+    float a    = nz(atrv[1], atrv)
+    float tol  = 0.05 * a
+    float body = math.abs(c - o)
+    float rng  = h - l
+    float upW  = h - math.max(o, c)
+    float loW  = math.min(o, c) - l
+    bool bull = c > o
+    bool bear = c < o
+    bool big  = body >= 0.5 * a and body >= 0.5 * rng
+    bool doji = body <= 0.1 * rng and rng >= 0.6 * a
+    bool so   = bull and body >= 0.4 * a and upW <= 0.3 * rng
+    bool bear1 = bear[1]
+    bool bear2 = bear[2]
+    bool big1  = big[1]
+    bool big2  = big[2]
+    bool so1   = so[1]
+    bool so2   = so[2]
+    bool bull4 = bull[4]
+    bool big4  = big[4]
+    bool engulf  = bear1 and body[1] >= 0.1 * a and bull and big and o <= c[1] + tol and c > o[1] and body > body[1]
+    bool hammer  = not doji and rng >= 0.8 * a and loW >= 2 * body and upW <= 0.15 * rng
+    bool star    = bear2 and big2 and body[1] <= 0.35 * body[2] and math.max(o[1], c[1]) <= c[2] + 0.35 * body[2] and bull and body >= 0.4 * a and c > (o[2] + c[2]) / 2
+    bool pierce  = bear1 and big1 and bull and body >= 0.4 * a and o <= c[1] + tol and c > (o[1] + c[1]) / 2 and c <= o[1]
+    bool sold    = so and so1 and so2 and c > c[1] and c[1] > c[2] and o >= o[1] and o <= c[1] + tol and o[1] >= o[2] and o[1] <= c[2] + tol
+    bool tweezer = bear1 and bull and math.abs(l - l[1]) <= tol and rng >= 0.6 * a and rng[1] >= 0.6 * a and body[1] >= 0.3 * a and c > (h[1] + l[1]) / 2
+    bool inside  = math.max(h[1], h[2], h[3]) <= h[4] + tol and math.min(l[1], l[2], l[3]) >= l[4] - tol and math.max(body[1], body[2], body[3]) <= 0.5 * body[4] and c[1] < c[4]
+    bool methods = bull4 and big4 and inside and bull and big and c > h[4]
+    bool dragon  = doji and upW <= 0.1 * rng
+    bool invHam  = not doji and rng >= 0.8 * a and upW >= 2 * body and loW <= 0.15 * rng
+    bool harami  = bear1 and big1 and bull and body <= 0.5 * body[1] and o >= c[1] - tol and c <= o[1]
+    bool dragon1 = dragon[1]
+    bool invHam1 = invHam[1]
+    bool harami1 = harami[1]
+    star and p3 ? 3 : sold and p5 ? 5 : engulf and p1 ? 1 : pierce and p4 ? 4 : methods and p7 ? 7 : hammer and p2 ? 2 : tweezer and p6 ? 6 : dragon1 and c > h[1] and p8 ? 8 : invHam1 and c > h[1] and p9 ? 9 : harami1 and c > math.max(h[1], o[2]) and p10 ? 10 : 0
+
+int bullId = f_pat(open, high, low, close)
+int bearId = f_pat(-open, -low, -high, -close)
+float hi2 = math.max(high, nz(high[1], high))
+float lo2 = math.min(low, nz(low[1], low))
+float hhN = ta.highest(high, look)[2]
+float llN = ta.lowest(low, look)[2]
+bool ready = barstate.isconfirmed and bar_index > 300 and relVol >= volMin and dAtr > 0
+bool longSig  = ready and bearId > 0 and hi2 >= hhN and (not useVwap or close > vw)
+bool shortSig = ready and bullId > 0 and lo2 <= llN and (not useVwap or close < vw) and not longSig
+
+// ---------------------------------------------------------------- orders
+bool lateNext = nyEnd >= 810 and nyEnd < 1080                       // no new fills from 13:30 to the close
+var int sigBar = na
+var int eSess = na
+var int eBar = na
+var float ePx = na
+var int nAdd = 0
+var bool be = false
+var int pend = 0
+var int slT = 0
+var int tpT = 0
+var int t1T = 0
+f_exits(string id) =>
+    if split
+        strategy.exit("First " + id, id, qty_percent=50, profit=t1T, loss=slT, comment_profit="Target 1", comment_loss="Stop")
+        strategy.exit("Runner " + id, id, qty_percent=50, profit=tpT, loss=slT, comment_profit="Runner target", comment_loss="Stop")
+    else
+        strategy.exit("Runner " + id, id, profit=tpT, loss=slT, comment_profit="Target", comment_loss="Stop")
+if strategy.position_size != 0
+    if strategy.position_size[1] == 0 or strategy.opentrades.entry_bar_index(0) == bar_index and strategy.opentrades.entry_id(0) != "Add1"
+        eSess := sess
+        eBar := bar_index
+        ePx := strategy.opentrades.entry_price(0)
+        nAdd := 0
+        be := false
+    pend := 0
+    int sd = strategy.position_size > 0 ? 1 : -1
+    bool timeUp = sess > eSess + maxDays or (sess == eSess + maxDays and nyEnd >= 840 and nyEnd < 1080)
+    if timeUp
+        strategy.close_all(comment="Time")
+    else
+        float tick = syminfo.mintick
+        if split and toBe and not be and strategy.closedtrades > 0 and strategy.closedtrades.entry_bar_index(strategy.closedtrades - 1) == eBar
+            be := true                                                                  // first target done: stop to the entry price
+            string id = sd > 0 ? "Long" : "Short"
+            strategy.exit("Runner " + id, id, stop=ePx, limit=ePx + sd * tpT * tick, comment_profit="Runner target", comment_loss="Breakeven")
+        float stp = be ? ePx : ePx - sd * slT * tick
+        float tga = ePx + sd * math.ceil(addR * slT - 1e-9) * tick
+        if spike and nAdd < maxAdd and bar_index > eBar and bar_index <= eBar + addWin and (close - stp) * sd > 0 and (tga - close) * sd > 2 * tick
+            nAdd += 1
+            strategy.entry("Add" + str.tostring(nAdd), sd > 0 ? strategy.long : strategy.short, qty=unit)
+            alert("ADD " + str.tostring(unit) + (sd > 0 ? " long" : " short") + " on " + syminfo.ticker + ", volume spike, stop " + str.tostring(stp, format.mintick), alert.freq_once_per_bar_close)
+        if nAdd > 0
+            for k = 1 to nAdd
+                strategy.exit("Exit add" + str.tostring(k), "Add" + str.tostring(k), stop=stp, limit=tga, comment_profit="Add target", comment_loss="Add stop")
+else
+    if pend != 0 and (bar_index - sigBar >= waitB or lateNext or strategy.closedtrades > strategy.closedtrades[1])
+        strategy.cancel_all()
+        pend := 0
+    if pend == 0 and not lateNext
+        slT := math.max(3, int(math.ceil(slD * dAtr / syminfo.mintick - 1e-9)))
+        tpT := int(math.ceil(tpR * slT - 1e-9))
+        t1T := int(math.ceil(t1R * slT - 1e-9))
+        float off = math.ceil(offAtr * atrv / syminfo.mintick - 1e-9) * syminfo.mintick
+        int q = useDbl and spike ? 2 * unit : unit
+        if longSig and doLong
+            strategy.entry("Long", strategy.long, qty=q, limit=close - off)
+            f_exits("Long")
+            pend := 1
+            sigBar := bar_index
+        else if shortSig and doShort
+            strategy.entry("Short", strategy.short, qty=q, limit=close + off)
+            f_exits("Short")
+            pend := -1
+            sigBar := bar_index
+
+// ---------------------------------------------------------------- display + alerts
+var array<string> bearN = array.from("", "Bearish engulfing", "Shooting star", "Evening star", "Dark cloud", "3 black crows", "Tweezer top", "Falling 3 methods", "Gravestone doji", "Hanging man", "Bearish harami")
+var array<string> bullN = array.from("", "Bullish engulfing", "Hammer", "Morning star", "Piercing line", "3 white soldiers", "Tweezer bottom", "Rising 3 methods", "Dragonfly doji", "Inverted hammer", "Bullish harami")
+if pend != 0 and sigBar == bar_index
+    string nm = pend == 1 ? array.get(bearN, bearId) : array.get(bullN, bullId)
+    nm := nm + (useDbl and spike ? " x2" : "")
+    label.new(bar_index, pend == 1 ? low : high, nm, yloc=pend == 1 ? yloc.belowbar : yloc.abovebar, style=pend == 1 ? label.style_label_up : label.style_label_down,
+         size=size.tiny, textcolor=color.white, color=pend == 1 ? color.green : color.red)
+    alert((pend == 1 ? "BUY limit after " : "SELL limit after ") + nm + " on " + syminfo.ticker + ", close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+plot(vw, "Session VWAP", color=color.orange)

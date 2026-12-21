@@ -1,0 +1,568 @@
+//@version=6
+// ZS_15m_desk_combined_strategy -- 1 strategies on one CBOT:ZS1! 15m chart, each trading its own virtual book with its original rules.
+// The chart's position = the sum of the books (net position): a long in one and a short in another cancel out.
+// Strategy Tester costs: $15 per contract per fill (= $2.50 + 1 tick). The books use each script's own costs.
+// The table (top right) shows each strategy's own result and the total, from the books: use it for the numbers.
+// Made by grains/combined/make_combined.py from the single-strategy scripts.
+strategy("ZS_15m_desk_combined_strategy", overlay=true, process_orders_on_close=true, pyramiding=0, initial_capital=100000,
+     currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=15, slippage=0,
+     margin_long=0, margin_short=0, max_labels_count=500, max_bars_back=1000)
+type VOrd
+    string id = ""
+    string frm = ""
+    int side = 0
+    float qty = na
+    float pct = na
+    float lim = na
+    float stp = na
+    float profT = na
+    float lossT = na
+    bool isExit = false
+    bool isMkt = false
+    string oca = ""
+type VLot
+    string id
+    float qty
+    float px
+    int bar
+    float oq
+type VBook
+    string nm
+    bool poc
+    float fee
+    float slipPx
+    int pyr
+    float pv
+    array<VOrd> ords
+    array<VLot> lots
+    array<float> cSize
+    array<float> cEp
+    array<float> cXp
+    array<int> cEb
+    float cash = 0.0
+    int rounds = 0
+    float peak = 0.0
+    float dd = 0.0
+    float flPx = 0.0
+f_newBook(string nm, bool poc, float fee, float slipTicks, int pyr, float flTicks = 0.0) =>
+    float pv = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+    VBook b = VBook.new(nm, poc, fee, slipTicks * syminfo.mintick, pyr, pv, array.new<VOrd>(), array.new<VLot>(), array.new<float>(), array.new<float>(), array.new<float>(), array.new<int>())
+    b.flPx := flTicks * syminfo.mintick
+    b
+method pos(VBook b) =>
+    float s = 0.0
+    for l in b.lots
+        s += l.qty
+    s
+method posOf(VBook b, string id) =>
+    float s = 0.0
+    for l in b.lots
+        if id == "" or l.id == id
+            s += l.qty
+    s
+method avg(VBook b) =>
+    float q = 0.0
+    float v = 0.0
+    for l in b.lots
+        q += l.qty
+        v += l.qty * l.px
+    q != 0 ? v / q : na
+method entryPx(VBook b, string id) =>
+    float q = 0.0
+    float v = 0.0
+    for l in b.lots
+        if id == "" or l.id == id
+            q += l.qty
+            v += l.qty * l.px
+    q != 0 ? v / q : na
+method firstBar(VBook b) => b.lots.size() > 0 ? b.lots.get(0).bar : na
+method firstPx(VBook b) => b.lots.size() > 0 ? b.lots.get(0).px : na
+method firstId(VBook b) => b.lots.size() > 0 ? b.lots.get(0).id : ""
+method nClosed(VBook b) => b.cSize.size()
+method pendingEntry(VBook b, string id) =>
+    bool f = false
+    for o in b.ords
+        if not o.isExit and o.id == id
+            f := true
+    f
+method dropExitsOf(VBook b, string id, string keep = "") =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            VOrd o = b.ords.get(k)
+            if o.isExit and (o.frm == id or o.frm == "") and b.posOf(o.frm) == 0 and not (o.frm != "" and (o.frm == keep or b.pendingEntry(o.frm)))
+                b.ords.remove(k)
+method closeQty(VBook b, float q, float px, string id) =>
+    float left = q
+    int k = 0
+    while left > 0 and k < b.lots.size()
+        VLot l = b.lots.get(k)
+        if id == "" or l.id == id
+            float take = math.min(math.abs(l.qty), left)
+            float sz = math.sign(l.qty) * take
+            b.cSize.push(sz)
+            b.cEp.push(l.px)
+            b.cXp.push(px)
+            b.cEb.push(l.bar)
+            b.cash += sz * (px - l.px) * b.pv - take * b.fee
+            left -= take
+            if take >= math.abs(l.qty) - 1e-9
+                b.lots.remove(k)
+            else
+                l.qty := l.qty - sz
+                k += 1
+        else
+            k += 1
+    if b.lots.size() == 0
+        b.rounds += 1
+    q - left
+method openLot(VBook b, string id, float sq, float px) =>
+    b.lots.push(VLot.new(id, sq, px, bar_index, math.abs(sq)))
+    b.cash -= math.abs(sq) * b.fee
+method dropOca(VBook b, string oca) =>
+    if oca != "" and b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).oca == oca
+                b.ords.remove(k)
+method exitQty(VBook b, VOrd o) =>
+    float have = math.abs(b.posOf(o.frm))
+    float q = have
+    if not na(o.pct)
+        float base = 0.0
+        for l in b.lots
+            if o.frm == "" or l.id == o.frm
+                base += l.oq
+        q := math.max(1, math.round(base * o.pct / 100))
+    else if not na(o.qty)
+        q := o.qty
+    math.min(q, have)
+method execute(VBook b, VOrd o, float px) =>
+    if o.isExit
+        float have = b.posOf(o.frm)
+        if have != 0
+            b.closeQty(b.exitQty(o), px, o.frm)
+            if b.posOf(o.frm) == 0
+                b.dropExitsOf(o.frm)
+    else
+        float p = b.pos()
+        if p != 0 and math.sign(p) != o.side
+            b.closeQty(math.abs(p), px, "")
+            b.dropExitsOf("", o.id)
+            b.openLot(o.id, o.side * o.qty, px)
+        else if p == 0
+            b.openLot(o.id, o.side * o.qty, px)
+        else
+            int n = 0
+            for l in b.lots
+                n += 1
+            if n < math.max(1, b.pyr)
+                b.openLot(o.id, o.side * o.qty, px)
+    b.dropOca(o.oca)
+method trig(VBook b, VOrd o) =>
+    float s = o.stp
+    float l = o.lim
+    int side = o.side
+    bool live = true
+    if o.isExit
+        float have = b.posOf(o.frm)
+        if have == 0
+            live := false
+        else
+            int d = have > 0 ? 1 : -1
+            side := -d
+            float ep = b.entryPx(o.frm)
+            if not na(o.lossT)
+                s := ep - d * o.lossT * syminfo.mintick
+            if not na(o.profT)
+                l := ep + d * o.profT * syminfo.mintick
+    float tk = syminfo.mintick
+    float sR = na(s) ? na : side == 1 ? math.ceil(s / tk - 1e-6) * tk : math.floor(s / tk + 1e-6) * tk
+    float lR = na(l) ? na : side == 1 ? math.floor(l / tk + 1e-6) * tk : math.ceil(l / tk - 1e-6) * tk
+    [live, side, sR, lR]
+method process(VBook b) =>
+    int mk = 0
+    while mk < b.ords.size()
+        VOrd o = b.ords.get(mk)
+        if o.isMkt
+            b.ords.remove(mk)
+            if o.isExit
+                float have = b.posOf(o.frm)
+                if have != 0
+                    o.side := have > 0 ? -1 : 1
+                    b.execute(o, open + o.side * b.slipPx)
+            else
+                b.execute(o, open + o.side * b.slipPx)
+            mk := 0
+        else
+            mk += 1
+    bool upFirst = math.abs(high - open) < math.abs(low - open)
+    array<float> path = array.from(open, upFirst ? high : low, upFirst ? low : high, close)
+    float cur = open
+    for seg = 1 to 3
+        float tgt = path.get(seg)
+        int guard = 0
+        while guard < 50 and b.ords.size() > 0
+            guard += 1
+            int best = -1
+            float bestPx = na
+            float bestDist = na
+            bool bestStop = false
+            int bestSide = 0
+            for k = 0 to b.ords.size() - 1
+                VOrd o = b.ords.get(k)
+                [live, side, s, l] = b.trig(o)
+                if live and not o.isMkt
+                    if not na(s)
+                        float hitS = na
+                        if side == 1
+                            hitS := cur >= s ? cur : (tgt >= s ? s : na)
+                        else
+                            hitS := cur <= s ? cur : (tgt <= s ? s : na)
+                        if not na(hitS) and (na(bestDist) or math.abs(hitS - cur) < bestDist)
+                            best := k
+                            bestPx := hitS
+                            bestDist := math.abs(hitS - cur)
+                            bestStop := true
+                            bestSide := side
+                    if not na(l)
+                        float lx = l - side * b.flPx
+                        float hitL = na
+                        if side == 1
+                            hitL := cur <= lx ? cur : (tgt <= lx ? l : na)
+                        else
+                            hitL := cur >= lx ? cur : (tgt >= lx ? l : na)
+                        if not na(hitL) and (na(bestDist) or math.abs(hitL - cur) < bestDist)
+                            best := k
+                            bestPx := hitL
+                            bestDist := math.abs(hitL - cur)
+                            bestStop := false
+                            bestSide := side
+            if best < 0
+                break
+            VOrd o = b.ords.get(best)
+            b.ords.remove(best)
+            o.side := bestSide
+            b.execute(o, bestPx + (bestStop ? bestSide * b.slipPx : 0))
+            cur := bestPx
+        cur := tgt
+method closeFill(VBook b) =>
+    if b.poc
+        int guard = 0
+        while guard < 20 and b.ords.size() > 0
+            guard += 1
+            int hit = -1
+            int hSide = 0
+            bool hStop = false
+            for k = 0 to b.ords.size() - 1
+                VOrd o = b.ords.get(k)
+                [live, side, s, l] = b.trig(o)
+                if live and not o.isMkt and hit < 0
+                    if not na(s) and (side == 1 ? close >= s : close <= s)
+                        hit := k
+                        hSide := side
+                        hStop := true
+                    else if not na(l) and (side == 1 ? close <= l - b.flPx : close >= l + b.flPx)
+                        hit := k
+                        hSide := side
+            if hit < 0
+                break
+            VOrd o = b.ords.get(hit)
+            b.ords.remove(hit)
+            o.side := hSide
+            b.execute(o, close + (hStop ? hSide * b.slipPx : 0))
+method entry(VBook b, string id, int side, float qty, float lim = na, float stp = na, string oca = "") =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id and not b.ords.get(k).isExit
+                b.ords.remove(k)
+    VOrd o = VOrd.new(id, "", side, qty, na, lim, stp, na, na, false, na(lim) and na(stp), oca)
+    if o.isMkt and b.poc
+        b.execute(o, close + side * b.slipPx)
+    else
+        b.ords.push(o)
+    o
+method exit(VBook b, string id, string frm, float qty = na, float pct = na, float profT = na, float lossT = na, float lim = na, float stp = na) =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id and b.ords.get(k).isExit
+                b.ords.remove(k)
+    if not (na(profT) and na(lossT) and na(lim) and na(stp))
+        b.ords.push(VOrd.new(id, frm, 0, qty, pct, lim, stp, profT, lossT, true, false, ""))
+method cancel(VBook b, string id) =>
+    if b.ords.size() > 0
+        for k = b.ords.size() - 1 to 0
+            if b.ords.get(k).id == id
+                b.ords.remove(k)
+method cancelAll(VBook b) =>
+    b.ords.clear()
+method closeAll(VBook b, bool now = false) =>
+    float p = b.pos()
+    if p != 0
+        if now or b.poc
+            b.closeQty(math.abs(p), close - math.sign(p) * b.slipPx, "")
+            b.ords.clear()
+        else
+            b.ords.push(VOrd.new("close_all", "", 0, na, na, na, na, na, na, true, true, ""))
+    p
+method equity(VBook b) =>
+    float e = b.cash
+    for l in b.lots
+        e += l.qty * (close - l.px) * b.pv
+    e
+method mirror(VBook b, int chFl = 0) =>
+    if b.ords.size() > 0
+        float tk = syminfo.mintick
+        float flAdj = b.flPx - chFl * tk
+        float bpos = b.pos()
+        bool clsNext = false
+        bool flatNext = false
+        for o in b.ords
+            if o.isMkt and o.isExit and o.frm == ""
+                clsNext := true
+            if o.isMkt and ((o.isExit and o.frm == "") or (not o.isExit and bpos != 0 and math.sign(bpos) != o.side))
+                flatNext := true
+        for o in b.ords
+            [live0, side, s, l0] = b.trig(o)
+            bool live = live0 and not (flatNext and o.isExit and not o.isMkt)
+            float l = na(l0) ? na : l0 - side * flAdj
+            bool passed = not b.poc and live and not o.isMkt and ((not na(s) and (side == 1 ? close >= s : close <= s)) or (not na(l0) and (side == 1 ? close <= l0 - b.flPx : close >= l0 + b.flPx)))
+            if o.isMkt or passed
+                float bp = o.isExit ? b.posOf(o.frm) : 0.0
+                int mSide = o.isMkt ? (o.isExit ? (bp > 0 ? -1 : 1) : o.side) : side
+                float rev = o.isMkt and not o.isExit and not clsNext and bpos != 0 and math.sign(bpos) != o.side ? math.abs(bpos) : 0.0
+                float mq = o.isExit ? (o.isMkt ? math.abs(bp) : b.exitQty(o)) : o.qty + rev
+                if mq > 0
+                    string mId = b.nm + ":" + o.id + "/m"
+                    float mStp = close + mSide * tk
+                    float mLim = close - mSide * tk + mSide * chFl * tk
+                    if passed and na(s)
+                        strategy.order(mId + "s", mSide == 1 ? strategy.long : strategy.short, mq, stop=mStp, limit=l, oca_name=mId, oca_type=strategy.oca.cancel)
+                    else
+                        strategy.order(mId + "s", mSide == 1 ? strategy.long : strategy.short, mq, stop=mStp, oca_name=mId, oca_type=strategy.oca.cancel)
+                    strategy.order(mId + "l", mSide == 1 ? strategy.long : strategy.short, mq, limit=mLim, oca_name=mId, oca_type=strategy.oca.cancel)
+            else if live
+                float q = o.isExit ? b.exitQty(o) : o.qty
+                string base = b.nm + ":" + o.id
+                string grp = o.oca != "" ? b.nm + ":" + o.oca : base
+                if q > 0
+                    if not na(s)
+                        strategy.order(base + "/s", side == 1 ? strategy.long : strategy.short, q, stop=s, oca_name=grp, oca_type=strategy.oca.cancel)
+                    if not na(l)
+                        strategy.order(base + "/l", side == 1 ? strategy.long : strategy.short, q, limit=l, oca_name=grp, oca_type=strategy.oca.cancel)
+            else if o.isExit and not o.isMkt
+                for e in b.ords
+                    if not e.isExit and (o.frm == "" or e.id == o.frm)
+                        float xq = not na(o.pct) ? math.max(1, math.round(e.qty * o.pct / 100)) : not na(o.qty) ? math.min(o.qty, e.qty) : e.qty
+                        float xProf = na(o.profT) ? na : o.profT + flAdj / tk
+                        float xLim = na(o.lim) ? na : o.lim + e.side * flAdj
+                        for sfx in array.from("/l", "/s", "/ms", "/ml")
+                            strategy.exit(b.nm + ":" + o.id + "/x" + e.id + sfx, b.nm + ":" + e.id + sfx, qty=xq, profit=xProf, loss=o.lossT, limit=xLim, stop=o.stp)
+use_CD = input.bool(true, "Trade ZS_15m_candle_dip", group="Strategies on this chart")
+var VBook CD_bk = f_newBook("CD", false, 2.5, 1.0, 10, 0)
+CD_bk.process()
+int CD_bk_nC = CD_bk.nClosed()
+float CD_bk_ps = CD_bk.pos()
+float CD_bk_avg = CD_bk.avg()
+int CD_bk_fb = CD_bk.firstBar()
+float CD_bk_fp = CD_bk.firstPx()
+string CD_bk_fi = CD_bk.firstId()
+CD_g0 = "Size"
+CD_unit = input.int(2, "Contracts of a normal trade (even number when the split is on)", minval=1, group=CD_g0)
+CD_useDbl = input.bool(true, "Double the entry when the signal candle has a volume spike", group=CD_g0)
+CD_maxAdd = input.int(3, "Adds on volume spikes after the entry (0 = none)", minval=0, maxval=3, group=CD_g0)
+CD_addWin = input.int(3, "Adds only in the first N candles after the entry candle", minval=1, group=CD_g0)
+CD_spkX = input.float(1.5, "Volume spike = x the average of the 5 candles before", minval=1, step=0.25, group=CD_g0)
+CD_addR = input.float(3.0, "Target of the adds (R, from the first entry)", minval=0.5, step=0.5, group=CD_g0)
+CD_g1 = "Signal"
+CD_volMin = input.float(1.0, "Volume at least (x normal for this time of day)", minval=0, step=0.25, group=CD_g1)
+CD_look = input.int(20, "New high / low of the last N candles", minval=2, group=CD_g1)
+CD_useVwap = input.bool(true, "Long only above / short only below the session VWAP", group=CD_g1)
+CD_doLong = input.bool(true, "Long", group=CD_g1)
+CD_doShort = input.bool(true, "Short", group=CD_g1)
+CD_g2 = "Trade"
+CD_offAtr = input.float(0.5, "Limit order this far from the close (x ATR 14)", minval=0, step=0.125, group=CD_g2)
+CD_waitB = input.int(4, "Limit order valid for N candles", minval=1, group=CD_g2)
+CD_slD = input.float(0.6, "Stop (x daily ATR 14)", minval=0.1, step=0.1, group=CD_g2)
+CD_tpR = input.float(3.0, "Final target / runner target (R = x the stop)", minval=0.5, step=0.5, group=CD_g2)
+CD_split = input.bool(true, "First target + runner", group=CD_g2)
+CD_t1R = input.float(2.0, "First target (R), half of the contracts", minval=0.25, step=0.25, group=CD_g2)
+CD_toBe = input.bool(true, "Runner: stop to the entry price after the first target", group=CD_g2)
+CD_maxDays = input.int(2, "Close at 14:00 New York after N more sessions", minval=0, group=CD_g2)
+CD_g3 = "Patterns (bearish ones time longs, bullish ones time shorts)"
+CD_p1 = input.bool(true, "Engulfing", group=CD_g3)
+CD_p2 = input.bool(true, "Shooting star / Hammer", group=CD_g3)
+CD_p3 = input.bool(true, "Evening star / Morning star", group=CD_g3)
+CD_p4 = input.bool(true, "Dark cloud cover / Piercing line", group=CD_g3)
+CD_p5 = input.bool(true, "Three black crows / Three white soldiers", group=CD_g3)
+CD_p6 = input.bool(true, "Tweezer top / bottom", group=CD_g3)
+CD_p7 = input.bool(true, "Falling / Rising three methods", group=CD_g3)
+CD_p8 = input.bool(true, "Gravestone / Dragonfly doji (confirmed)", group=CD_g3)
+CD_p9 = input.bool(true, "Hanging man / Inverted hammer (confirmed)", group=CD_g3)
+CD_p10 = input.bool(true, "Harami (confirmed)", group=CD_g3)
+CD_atrv = ta.atr(14)
+int CD_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int CD_nyEnd = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+var map<int, float> CD_slotAvg = map.new<int, float>()
+float CD_oldV = CD_slotAvg.get(CD_nyMin)
+float CD_rv = nz(CD_oldV) > 0 ? nz(volume) / CD_oldV : 0.0
+CD_slotAvg.put(CD_nyMin, na(CD_oldV) ? nz(volume) : CD_oldV + (nz(volume) - CD_oldV) * 2 / 21)
+float CD_relVol = math.max(CD_rv, nz(CD_rv[1]))
+bool CD_spike = volume >= CD_spkX * ta.sma(volume, 5)[1]
+CD_dAtr = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead=barmerge.lookahead_on)
+bool CD_newDay = timeframe.change("D")
+var int CD_sess = 0
+if CD_newDay
+    CD_sess += 1
+CD_vw = ta.vwap(hlc3, CD_newDay)
+CD_f_pat(float o, float h, float l, float c) =>
+    float a = nz(CD_atrv[1], CD_atrv)
+    float tol = 0.05 * a
+    float body = math.abs(c - o)
+    float rng = h - l
+    float upW = h - math.max(o, c)
+    float loW = math.min(o, c) - l
+    bool bull = c > o
+    bool bear = c < o
+    bool big = body >= 0.5 * a and body >= 0.5 * rng
+    bool doji = body <= 0.1 * rng and rng >= 0.6 * a
+    bool so = bull and body >= 0.4 * a and upW <= 0.3 * rng
+    bool bear1 = bear[1]
+    bool bear2 = bear[2]
+    bool big1 = big[1]
+    bool big2 = big[2]
+    bool so1 = so[1]
+    bool so2 = so[2]
+    bool bull4 = bull[4]
+    bool big4 = big[4]
+    bool engulf = bear1 and body[1] >= 0.1 * a and bull and big and o <= c[1] + tol and c > o[1] and body > body[1]
+    bool hammer = not doji and rng >= 0.8 * a and loW >= 2 * body and upW <= 0.15 * rng
+    bool star = bear2 and big2 and body[1] <= 0.35 * body[2] and math.max(o[1], c[1]) <= c[2] + 0.35 * body[2] and bull and body >= 0.4 * a and c > (o[2] + c[2]) / 2
+    bool pierce = bear1 and big1 and bull and body >= 0.4 * a and o <= c[1] + tol and c > (o[1] + c[1]) / 2 and c <= o[1]
+    bool sold = so and so1 and so2 and c > c[1] and c[1] > c[2] and o >= o[1] and o <= c[1] + tol and o[1] >= o[2] and o[1] <= c[2] + tol
+    bool tweezer = bear1 and bull and math.abs(l - l[1]) <= tol and rng >= 0.6 * a and rng[1] >= 0.6 * a and body[1] >= 0.3 * a and c > (h[1] + l[1]) / 2
+    bool inside = math.max(h[1], h[2], h[3]) <= h[4] + tol and math.min(l[1], l[2], l[3]) >= l[4] - tol and math.max(body[1], body[2], body[3]) <= 0.5 * body[4] and c[1] < c[4]
+    bool methods = bull4 and big4 and inside and bull and big and c > h[4]
+    bool dragon = doji and upW <= 0.1 * rng
+    bool invHam = not doji and rng >= 0.8 * a and upW >= 2 * body and loW <= 0.15 * rng
+    bool harami = bear1 and big1 and bull and body <= 0.5 * body[1] and o >= c[1] - tol and c <= o[1]
+    bool dragon1 = dragon[1]
+    bool invHam1 = invHam[1]
+    bool harami1 = harami[1]
+    star and CD_p3 ? 3 : sold and CD_p5 ? 5 : engulf and CD_p1 ? 1 : pierce and CD_p4 ? 4 : methods and CD_p7 ? 7 : hammer and CD_p2 ? 2 : tweezer and CD_p6 ? 6 : dragon1 and c > h[1] and CD_p8 ? 8 : invHam1 and c > h[1] and CD_p9 ? 9 : harami1 and c > math.max(h[1], o[2]) and CD_p10 ? 10 : 0
+int CD_bullId = CD_f_pat(open, high, low, close)
+int CD_bearId = CD_f_pat(-open, -low, -high, -close)
+float CD_hi2 = math.max(high, nz(high[1], high))
+float CD_lo2 = math.min(low, nz(low[1], low))
+float CD_hhN = ta.highest(high, CD_look)[2]
+float CD_llN = ta.lowest(low, CD_look)[2]
+bool CD_ready = barstate.isconfirmed and bar_index > 300 and CD_relVol >= CD_volMin and CD_dAtr > 0
+bool CD_longSig = CD_ready and CD_bearId > 0 and CD_hi2 >= CD_hhN and (not CD_useVwap or close > CD_vw)
+bool CD_shortSig = CD_ready and CD_bullId > 0 and CD_lo2 <= CD_llN and (not CD_useVwap or close < CD_vw) and not CD_longSig
+bool CD_lateNext = CD_nyEnd >= 810 and CD_nyEnd < 1080
+var int CD_sigBar = na
+var int CD_eSess = na
+var int CD_eBar = na
+var float CD_ePx = na
+var int CD_nAdd = 0
+var bool CD_be = false
+var int CD_pend = 0
+var int CD_slT = 0
+var int CD_tpT = 0
+var int CD_t1T = 0
+CD_f_exits(string id) =>
+    if CD_split
+        CD_bk.exit("First " + id, id, na, 50, CD_t1T, CD_slT, na, na)
+        CD_bk.exit("Runner " + id, id, na, 50, CD_tpT, CD_slT, na, na)
+    else
+        CD_bk.exit("Runner " + id, id, na, na, CD_tpT, CD_slT, na, na)
+if CD_bk_ps != 0
+    if CD_bk_ps[1] == 0 or CD_bk_fb == bar_index and CD_bk_fi != "Add1"
+        CD_eSess := CD_sess
+        CD_eBar := bar_index
+        CD_ePx := CD_bk_fp
+        CD_nAdd := 0
+        CD_be := false
+    CD_pend := 0
+    int sd = CD_bk_ps > 0 ? 1 : -1
+    bool timeUp = CD_sess > CD_eSess + CD_maxDays or (CD_sess == CD_eSess + CD_maxDays and CD_nyEnd >= 840 and CD_nyEnd < 1080)
+    if timeUp
+        CD_bk.closeAll(false)
+    else
+        float tick = syminfo.mintick
+        if CD_split and CD_toBe and not CD_be and CD_bk_nC > 0 and CD_bk.cEb.get(CD_bk_nC - 1) == CD_eBar
+            CD_be := true
+            string id = sd > 0 ? "Long" : "Short"
+            CD_bk.exit("Runner " + id, id, na, na, na, na, CD_ePx + sd * CD_tpT * tick, CD_ePx)
+        float stp = CD_be ? CD_ePx : CD_ePx - sd * CD_slT * tick
+        float tga = CD_ePx + sd * math.ceil(CD_addR * CD_slT - 1e-9) * tick
+        if CD_spike and CD_nAdd < CD_maxAdd and bar_index > CD_eBar and bar_index <= CD_eBar + CD_addWin and (close - stp) * sd > 0 and (tga - close) * sd > 2 * tick
+            CD_nAdd += 1
+            CD_bk.entry("Add" + str.tostring(CD_nAdd), sd > 0 ? 1 : -1, CD_unit, na, na, "")
+            alert("ADD " + str.tostring(CD_unit) + (sd > 0 ? " long" : " short") + " on " + syminfo.ticker + ", volume spike, stop " + str.tostring(stp, format.mintick), alert.freq_once_per_bar_close)
+        if CD_nAdd > 0
+            for k = 1 to CD_nAdd
+                CD_bk.exit("Exit add" + str.tostring(k), "Add" + str.tostring(k), na, na, na, na, tga, stp)
+else
+    if CD_pend != 0 and (bar_index - CD_sigBar >= CD_waitB or CD_lateNext or CD_bk_nC > CD_bk_nC[1])
+        CD_bk.cancelAll()
+        CD_pend := 0
+    if CD_pend == 0 and not CD_lateNext
+        CD_slT := math.max(3, int(math.ceil(CD_slD * CD_dAtr / syminfo.mintick - 1e-9)))
+        CD_tpT := int(math.ceil(CD_tpR * CD_slT - 1e-9))
+        CD_t1T := int(math.ceil(CD_t1R * CD_slT - 1e-9))
+        float off = math.ceil(CD_offAtr * CD_atrv / syminfo.mintick - 1e-9) * syminfo.mintick
+        int q = CD_useDbl and CD_spike ? 2 * CD_unit : CD_unit
+        if CD_longSig and CD_doLong
+            CD_bk.entry("Long", 1, q, close - off, na, "")
+            CD_f_exits("Long")
+            CD_pend := 1
+            CD_sigBar := bar_index
+        else if CD_shortSig and CD_doShort
+            CD_bk.entry("Short", -1, q, close + off, na, "")
+            CD_f_exits("Short")
+            CD_pend := -1
+            CD_sigBar := bar_index
+var array<string> CD_bearN = array.from("", "Bearish engulfing", "Shooting star", "Evening star", "Dark cloud", "3 black crows", "Tweezer top", "Falling 3 methods", "Gravestone doji", "Hanging man", "Bearish harami")
+var array<string> CD_bullN = array.from("", "Bullish engulfing", "Hammer", "Morning star", "Piercing line", "3 white soldiers", "Tweezer bottom", "Rising 3 methods", "Dragonfly doji", "Inverted hammer", "Bullish harami")
+if CD_pend != 0 and CD_sigBar == bar_index
+    string nm = CD_pend == 1 ? array.get(CD_bearN, CD_bearId) : array.get(CD_bullN, CD_bullId)
+    nm := nm + (CD_useDbl and CD_spike ? " x2" : "")
+    label.new(bar_index, CD_pend == 1 ? low : high, nm, yloc=CD_pend == 1 ? yloc.belowbar : yloc.abovebar, style=CD_pend == 1 ? label.style_label_up : label.style_label_down,
+         size=size.tiny, textcolor=color.white, color=CD_pend == 1 ? color.green : color.red)
+    alert((CD_pend == 1 ? "BUY limit after " : "SELL limit after ") + nm + " on " + syminfo.ticker + ", close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+plot(CD_vw, "CD Session VWAP", color=color.orange)
+strategy.cancel_all()
+CD_bk.closeFill()
+float vNet = 0.0
+vNet += use_CD ? CD_bk.pos() : 0
+float vDiff = vNet - strategy.position_size
+if vDiff != 0
+    strategy.order("sync", vDiff > 0 ? strategy.long : strategy.short, math.abs(vDiff))
+if use_CD
+    CD_bk.mirror(0)
+float eqAll = 0.0
+float eq_CD_bk = CD_bk.equity()
+eqAll += use_CD ? eq_CD_bk : 0
+CD_bk.peak := math.max(CD_bk.peak, eq_CD_bk)
+CD_bk.dd := math.max(CD_bk.dd, CD_bk.peak - eq_CD_bk)
+var float pkAll = 0.0
+var float ddAll = 0.0
+pkAll := math.max(pkAll, eqAll)
+ddAll := math.max(ddAll, pkAll - eqAll)
+plot(eqAll, "Total equity (books)", display=display.data_window)
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 5, 3, bgcolor=color.new(color.black, 20), border_width=1)
+    table.cell(tb, 0, 0, "Strategy", text_color=color.white)
+    table.cell(tb, 1, 0, "Trades", text_color=color.white)
+    table.cell(tb, 2, 0, "Net $", text_color=color.white)
+    table.cell(tb, 3, 0, "Max DD $", text_color=color.white)
+    table.cell(tb, 4, 0, "Net / DD", text_color=color.white)
+    table.cell(tb, 0, 1, "ZS_15m_candle_dip", text_color=color.white)
+    table.cell(tb, 1, 1, str.tostring(CD_bk.rounds), text_color=color.white)
+    table.cell(tb, 2, 1, str.tostring(eq_CD_bk, "#,###"), text_color=color.white)
+    table.cell(tb, 3, 1, str.tostring(CD_bk.dd, "#,###"), text_color=color.white)
+    table.cell(tb, 4, 1, CD_bk.dd > 0 ? str.tostring(eq_CD_bk / CD_bk.dd, "0.00") : "-", text_color=color.white)
+    table.cell(tb, 0, 2, "TOTAL (net position)", text_color=color.yellow)
+    table.cell(tb, 1, 2, str.tostring((use_CD ? CD_bk.rounds : 0)), text_color=color.yellow)
+    table.cell(tb, 2, 2, str.tostring(eqAll, "#,###"), text_color=color.yellow)
+    table.cell(tb, 3, 2, str.tostring(ddAll, "#,###"), text_color=color.yellow)
+    table.cell(tb, 4, 2, ddAll > 0 ? str.tostring(eqAll / ddAll, "0.00") : "-", text_color=color.yellow)

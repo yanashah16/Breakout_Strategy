@@ -1,0 +1,7467 @@
+{
+ "source": "C:\\Users\\bossa\\Desktop\\data\\nq_wae_backtest\\FINAL_STRATEGIES",
+ "deployed": "2026-12-21T06:54:43",
+ "groups": [
+  {
+   "id": "ZS_5m",
+   "name": "ZS 5m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 5,
+   "pine": [
+    "ZS_5m_combined_strategy",
+    "ZS_5m_desk_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_5m_drive_800+",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_drive_800+",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "strategy": "drive",
+      "band": "800+",
+      "entry": {
+       "k": 0,
+       "thr": 0.1,
+       "dSess": 2,
+       "mode": 0,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 1.0,
+       "frac": 1.0,
+       "tp2R": 5.0,
+       "beR": 1.0,
+       "trA": 0.0,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 851,
+      "net": 175662,
+      "dd": 13675,
+      "nd": 12.85,
+      "win": 55.5,
+      "pf": 1.36,
+      "avg": 206.4,
+      "since": "2016-11-07",
+      "until": "2026-10-22",
+      "m3_trades": 6.4,
+      "m3_net": 1009,
+      "m3_worst": -7575,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "ZS_5m_orb_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_orb_400-800",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "strategy": "orb",
+      "band": "400-800",
+      "entry": {
+       "orbSess": 0,
+       "W": 8,
+       "buf": 0,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 1.0,
+       "trA": 0.0,
+       "trStart": 1.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 4.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 391,
+      "net": 119675,
+      "dd": 10450,
+      "nd": 11.45,
+      "win": 66.2,
+      "pf": 1.63,
+      "avg": 306.1,
+      "since": "2017-05-10",
+      "until": "2026-10-23",
+      "m3_trades": 3.5,
+      "m3_net": 873,
+      "m3_worst": -4462,
+      "m3_up": 57
+     }
+    },
+    {
+     "id": "ZS_5m_orb_800+",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_orb_800+",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "strategy": "orb",
+      "band": "800+",
+      "entry": {
+       "orbSess": 0,
+       "W": 2,
+       "buf": 0.1,
+       "rsiF": 0,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.8,
+       "smode": 0.0,
+       "tp1R": 4.0,
+       "frac": 1.0,
+       "tp2R": 5.0,
+       "beR": 2.0,
+       "trA": 1.0,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 838,
+      "net": 132530,
+      "dd": 12134,
+      "nd": 10.92,
+      "win": 44.7,
+      "pf": 1.37,
+      "avg": 158.2,
+      "since": "2016-11-03",
+      "until": "2026-10-26",
+      "m3_trades": 7.1,
+      "m3_net": 362,
+      "m3_worst": -5188,
+      "m3_up": 51
+     }
+    },
+    {
+     "id": "ZS_5m_flag_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_flag_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "xf_adx_min": 25,
+       "xf_hvr_max": 80,
+       "flag_slope_atr": 1.68,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 20,
+       "pole_bars": 15,
+       "xf_vixr_max": 50,
+       "pole_min_bars": 5,
+       "flag_max_pct": 0.34,
+       "xf_vix_max": 20
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 1.875,
+       "tp1": 3.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 311,
+      "net": 112350,
+      "dd": 9100,
+      "nd": 12.35,
+      "win": 44.4,
+      "pf": 1.69,
+      "avg": 361.3,
+      "since": "2017-02-15",
+      "until": "2026-10-26",
+      "m3_trades": 3.3,
+      "m3_net": 975,
+      "m3_worst": -5250,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "ZS_5m_night_open_a",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "ZS_5m_night_open_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "night_open",
+      "fills": "realistic",
+      "pattern_settings": {
+       "at": "20:00",
+       "side": 1,
+       "skip_dow": null,
+       "xf_vix_min": 15,
+       "xf_hvr_max": 80
+      },
+      "exit": {
+       "sl_atr": 4.0,
+       "cap_pct": 0.7,
+       "tp1": 1.0,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 12.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 360
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 3,
+     "ref": {
+      "trades": 1251,
+      "net": 127075,
+      "dd": 7788,
+      "nd": 16.32,
+      "win": 54.7,
+      "pf": 1.35,
+      "avg": 101.6,
+      "since": "2017-04-12",
+      "until": "2026-10-25",
+      "m3_trades": 11.4,
+      "m3_net": 1175,
+      "m3_worst": -5488,
+      "m3_up": 70
+     }
+    },
+    {
+     "id": "ZS_5m_pdhl_a",
+     "tag": "S6",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_pdhl_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "pdhl",
+      "fills": "realistic",
+      "pattern_settings": {
+       "days": 1,
+       "hours": "all",
+       "xf_tvol": 1.2,
+       "xf_hvr_max": 60
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 0.7,
+       "tp1": 4.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 367,
+      "net": 125500,
+      "dd": 11312,
+      "nd": 11.09,
+      "win": 34.6,
+      "pf": 1.49,
+      "avg": 342.0,
+      "since": "2017-02-15",
+      "until": "2026-10-13",
+      "m3_trades": 3.5,
+      "m3_net": 1187,
+      "m3_worst": -5525,
+      "m3_up": 60
+     }
+    },
+    {
+     "id": "ZS_5m_pullback_a",
+     "tag": "S7",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_pullback_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "xf_dadx_min": 20,
+       "vol_min": 1.5,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 0,
+       "htf_adx_max": 20,
+       "min_pull_bars": 5,
+       "push_atr": 0.7,
+       "min_risk_atr": 0.7
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 5.0,
+       "tp1": 4.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 8640
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 7,
+     "ref": {
+      "trades": 233,
+      "net": 105962,
+      "dd": 9575,
+      "nd": 11.07,
+      "win": 33.0,
+      "pf": 1.62,
+      "avg": 454.8,
+      "since": "2016-10-26",
+      "until": "2026-10-09",
+      "m3_trades": 2.1,
+      "m3_net": 519,
+      "m3_worst": -6075,
+      "m3_up": 57
+     }
+    },
+    {
+     "id": "ZS_5m_triangle_a",
+     "tag": "S8",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_triangle_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "triangle",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "triangle",
+       "tri_side": "breakout",
+       "tri_shapes": "both",
+       "tri_entry": "stop",
+       "st_tf": 84,
+       "st_atr": 7,
+       "st_mult": 4.2,
+       "trend_tf": 60,
+       "trend_ema": 50,
+       "trend_slope": 3,
+       "min_r2": 0.5,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 20,
+       "xf_vix_max": 30
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 10.0,
+       "tp1": 4.0,
+       "frac": 0.75,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 10.64,
+       "min_stop_ticks": 4,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 309,
+      "net": 126038,
+      "dd": 9600,
+      "nd": 13.13,
+      "win": 40.1,
+      "pf": 1.67,
+      "avg": 407.9,
+      "since": "2016-10-23",
+      "until": "2026-10-23",
+      "m3_trades": 2.7,
+      "m3_net": 838,
+      "m3_worst": -4238,
+      "m3_up": 56
+     }
+    },
+    {
+     "id": "ZS_5m_zoneline_bounce_a",
+     "tag": "S9",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_zoneline_bounce_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "zoneline_bounce",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "entry_mode": "bounce",
+       "xf_hvr_min": 40,
+       "risk_max_atr": 1.4,
+       "prominence_atr": 1.5,
+       "slope_max_atr": 0.2125
+      },
+      "exit": {
+       "sl_atr": 8.0,
+       "cap_pct": 0.7,
+       "tp1": 6.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 6.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 7,
+     "ref": {
+      "trades": 264,
+      "net": 136225,
+      "dd": 13438,
+      "nd": 10.14,
+      "win": 28.8,
+      "pf": 1.68,
+      "avg": 516.0,
+      "since": "2017-02-10",
+      "until": "2026-10-20",
+      "m3_trades": 2.1,
+      "m3_net": 1073,
+      "m3_worst": -3775,
+      "m3_up": 63
+     }
+    },
+    {
+     "id": "ZS_5m_zoneline_retest_a",
+     "tag": "S10",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_zoneline_retest_a",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "pattern": "zoneline_retest",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "entry_mode": "retest",
+       "min_touches": 2,
+       "xf_dadx_max": 25,
+       "zone_atr": 0.15,
+       "prominence_atr": 1.5,
+       "min_gap_bars": 28,
+       "xf_vixr_max": 80
+      },
+      "exit": {
+       "sl_atr": 9.72,
+       "cap_pct": 4.5,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 1.5,
+       "min_stop_ticks": 8,
+       "max_hold_min": 2160
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 389,
+      "net": 125450,
+      "dd": 9400,
+      "nd": 13.35,
+      "win": 42.9,
+      "pf": 1.58,
+      "avg": 322.5,
+      "since": "2016-10-19",
+      "until": "2026-10-25",
+      "m3_trades": 3.5,
+      "m3_net": 1171,
+      "m3_worst": -3700,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "ZS_5m_night_open_limit",
+     "tag": "S11",
+     "engine": "desk",
+     "direction": "long",
+     "y": {
+      "name": "ZS_5m_night_open_limit",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "module": "night_open_limit",
+      "cls": "NightOpenLimit",
+      "pine": "ZS_5m_night_open_limit",
+      "params": {},
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "window_days": 45
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 1078,
+      "net": 109950,
+      "dd": 6325,
+      "nd": 17.38,
+      "win": 57.5,
+      "pf": 1.46,
+      "avg": 102.0,
+      "since": "2016-11-13",
+      "until": "2026-10-25",
+      "m3_trades": 10.6,
+      "m3_net": 1124,
+      "m3_worst": -3312,
+      "m3_up": 73
+     }
+    },
+    {
+     "id": "ZS_5m_p2_night_day",
+     "tag": "S12",
+     "engine": "desk",
+     "direction": "both",
+     "y": {
+      "name": "ZS_5m_p2_night_day",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 5,
+      "module": "p2",
+      "cls": "P2",
+      "pine": "ZS_5m_P2",
+      "params": {},
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "window_days": 45
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 1522,
+      "net": 125970,
+      "dd": 8402,
+      "nd": 14.99,
+      "win": 52.1,
+      "pf": 1.41,
+      "avg": 82.8,
+      "since": "2016-10-23",
+      "until": "2026-10-25",
+      "m3_trades": 12.4,
+      "m3_net": 660,
+      "m3_worst": -3159,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 7804,
+    "net": 1522388,
+    "dd": 35938,
+    "nd": 42.36,
+    "win": 50.1,
+    "pf": 1.48,
+    "avg": 195.1,
+    "since": "2016-10-19",
+    "until": "2026-10-26",
+    "m3_trades": 68.3,
+    "m3_net": 11184,
+    "m3_worst": -18834,
+    "m3_up": 73
+   }
+  },
+  {
+   "id": "ZS_10m",
+   "name": "ZS 10m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 10,
+   "pine": [
+    "ZS_10m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_10m_emax_800+",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_10m_emax_800+",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 10,
+      "strategy": "emax",
+      "band": "800+",
+      "entry": {
+       "fast": 13,
+       "slow": 100,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.0,
+       "smode": 0.0,
+       "tp1R": 1.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 0.0,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 721,
+      "net": 130125,
+      "dd": 8350,
+      "nd": 15.58,
+      "win": 56.6,
+      "pf": 1.49,
+      "avg": 180.5,
+      "since": "2016-11-03",
+      "until": "2026-10-26",
+      "m3_trades": 6.0,
+      "m3_net": 802,
+      "m3_worst": -3362,
+      "m3_up": 68
+     }
+    },
+    {
+     "id": "ZS_10m_dip_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "ZS_10m_dip_a",
+      "instrument": "ZS",
+      "timeframe": 10,
+      "pattern": "dip",
+      "fills": "realistic",
+      "pattern_settings": {
+       "n": 50,
+       "look": 20,
+       "k": 1.5,
+       "hours": "all",
+       "xf_adx_min": 30,
+       "xf_vix_min": 15,
+       "side": 1,
+       "xf_vixr_max": 80
+      },
+      "exit": {
+       "sl_atr": 21.2268,
+       "cap_pct": 1.0,
+       "tp1": 2.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 2.9925,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 372,
+      "net": 109700,
+      "dd": 9575,
+      "nd": 11.46,
+      "win": 42.2,
+      "pf": 1.53,
+      "avg": 294.9,
+      "since": "2016-10-18",
+      "until": "2026-10-25",
+      "m3_trades": 3.1,
+      "m3_net": 781,
+      "m3_worst": -5500,
+      "m3_up": 52
+     }
+    },
+    {
+     "id": "ZS_10m_donch_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "short",
+     "y": {
+      "name": "ZS_10m_donch_a",
+      "instrument": "ZS",
+      "timeframe": 10,
+      "pattern": "donch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "n": 55,
+       "hours": "18:00-09:30",
+       "xf_adx_min": 25,
+       "side": -1,
+       "xf_dadx_max": 25,
+       "xf_vix_max": 20
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 0.7,
+       "tp1": 4.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 239,
+      "net": 128988,
+      "dd": 10188,
+      "nd": 12.66,
+      "win": 37.2,
+      "pf": 1.8,
+      "avg": 539.7,
+      "since": "2016-10-18",
+      "until": "2026-10-26",
+      "m3_trades": 2.7,
+      "m3_net": 1792,
+      "m3_worst": -6962,
+      "m3_up": 67
+     }
+    },
+    {
+     "id": "ZS_10m_trendline_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_10m_trendline_a",
+      "instrument": "ZS",
+      "timeframe": 10,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "vol_min": 1.7,
+       "break_atr": 0.6,
+       "min_span": 20,
+       "pv_right": 5,
+       "min_risk_atr": 1.5
+      },
+      "exit": {
+       "sl_atr": 10.0,
+       "cap_pct": 7.5,
+       "tp1": 6.0,
+       "frac": 1.0,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 6.0,
+       "min_stop_ticks": 3,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 3,
+     "ref": {
+      "trades": 229,
+      "net": 120900,
+      "dd": 6488,
+      "nd": 18.64,
+      "win": 42.4,
+      "pf": 1.95,
+      "avg": 527.9,
+      "since": "2016-10-21",
+      "until": "2026-10-26",
+      "m3_trades": 1.9,
+      "m3_net": 953,
+      "m3_worst": -2600,
+      "m3_up": 56
+     }
+    },
+    {
+     "id": "ZS_10m_trendline_b",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_10m_trendline_b",
+      "instrument": "ZS",
+      "timeframe": 10,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "xf_vixr_max": 80,
+       "xf_vix_min": 15,
+       "xf_dadx_max": 25,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 20,
+       "xf_vix_max": 30
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 1.5,
+       "tp1": 4.0,
+       "frac": 0.5,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 5,
+     "ref": {
+      "trades": 276,
+      "net": 84412,
+      "dd": 7850,
+      "nd": 10.75,
+      "win": 46.4,
+      "pf": 1.63,
+      "avg": 305.8,
+      "since": "2016-10-18",
+      "until": "2026-10-26",
+      "m3_trades": 2.6,
+      "m3_net": 968,
+      "m3_worst": -3475,
+      "m3_up": 58
+     }
+    }
+   ],
+   "ref": {
+    "trades": 1837,
+    "net": 574125,
+    "dd": 13950,
+    "nd": 41.16,
+    "win": 47.8,
+    "pf": 1.64,
+    "avg": 312.5,
+    "since": "2016-10-18",
+    "until": "2026-10-26",
+    "m3_trades": 16.2,
+    "m3_net": 5297,
+    "m3_worst": -11962,
+    "m3_up": 81
+   }
+  },
+  {
+   "id": "ZS_15m",
+   "name": "ZS 15m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 15,
+   "pine": [
+    "ZS_15m_combined_strategy",
+    "ZS_15m_desk_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_15m_stoch_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_stoch_20-400",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "strategy": "stoch",
+      "band": "20-400",
+      "entry": {
+       "n": 14,
+       "sm": 5,
+       "os": 40,
+       "adxMax": 30,
+       "sess": 1,
+       "rsiF": 1,
+       "ivr": 1,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 1.0,
+       "tp1R": 4.0,
+       "frac": 0.5,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 1.0,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 208,
+      "net": 61966,
+      "dd": 4352,
+      "nd": 14.24,
+      "win": 58.2,
+      "pf": 2.23,
+      "avg": 297.9,
+      "since": "2017-05-12",
+      "until": "2026-10-23",
+      "m3_trades": 2.2,
+      "m3_net": 602,
+      "m3_worst": -1938,
+      "m3_up": 67
+     }
+    },
+    {
+     "id": "ZS_15m_zoneline_bounce_20-400",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_zoneline_bounce_20-400",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "strategy": "zoneline_bounce",
+      "band": "20-400",
+      "entry": {
+       "pivotBars": 5,
+       "minTouch": 2,
+       "tolAtr": 0.25,
+       "retestBars": 30,
+       "needTrend": false,
+       "needLH": true,
+       "regMin": 0,
+       "promAtr": 0.5,
+       "sess": 2,
+       "rsiF": 0,
+       "ivr": 0,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.0,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.0,
+       "trA": 1.0,
+       "trStart": 1.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 293,
+      "net": 57825,
+      "dd": 5638,
+      "nd": 10.26,
+      "win": 67.6,
+      "pf": 1.64,
+      "avg": 197.4,
+      "since": "2016-11-14",
+      "until": "2026-10-16",
+      "m3_trades": 2.4,
+      "m3_net": 173,
+      "m3_worst": -2875,
+      "m3_up": 67
+     }
+    },
+    {
+     "id": "ZS_15m_flag_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_flag_a",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "max_retrace": 0.6,
+       "xf_vixr_max": 50,
+       "xf_vix_max": 20,
+       "flag_max_bars": 26
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 8.4375,
+       "tp1": 2.0,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 24,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 320,
+      "net": 112325,
+      "dd": 6888,
+      "nd": 16.31,
+      "win": 49.7,
+      "pf": 1.71,
+      "avg": 351.0,
+      "since": "2016-10-19",
+      "until": "2026-10-23",
+      "m3_trades": 3.1,
+      "m3_net": 648,
+      "m3_worst": -3738,
+      "m3_up": 58
+     }
+    },
+    {
+     "id": "ZS_15m_multitouch_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_multitouch_a",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "pivot_bars": 3,
+       "trade_hours": "09:30-16:00",
+       "risk_max_atr": 3.0,
+       "min_risk_atr": 1.5
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 0.5,
+       "tp1": 7.0,
+       "frac": 0.75,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 32.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 351,
+      "net": 174825,
+      "dd": 11000,
+      "nd": 15.89,
+      "win": 26.8,
+      "pf": 1.6,
+      "avg": 498.1,
+      "since": "2016-10-28",
+      "until": "2026-10-25",
+      "m3_trades": 3.2,
+      "m3_net": 1209,
+      "m3_worst": -5800,
+      "m3_up": 62
+     }
+    },
+    {
+     "id": "ZS_15m_trendline_a",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_trendline_a",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "pv_left": 5,
+       "pv_right": 2,
+       "min_span": 20,
+       "max_span": 120,
+       "max_age": 10,
+       "break_atr": 0.1,
+       "min_risk_atr": 1.0
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 1.5,
+       "tp1": 4.0,
+       "frac": 0.7,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 8,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 5,
+     "ref": {
+      "trades": 553,
+      "net": 114700,
+      "dd": 12712,
+      "nd": 9.02,
+      "win": 47.0,
+      "pf": 1.42,
+      "avg": 207.4,
+      "since": "2016-10-18",
+      "until": "2026-10-25",
+      "m3_trades": 4.6,
+      "m3_net": 953,
+      "m3_worst": -3712,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "ZS_15m_zoneline_retest_a",
+     "tag": "S6",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_zoneline_retest_a",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "pattern": "zoneline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "max_pivots": 16,
+       "min_touches": 3,
+       "min_gap_bars": 10,
+       "slope_min_atr": 0.0,
+       "slope_max_atr": 0.5,
+       "approach_bars": 5,
+       "confirm_bars": 6,
+       "risk_min_atr": 0.3,
+       "entry_mode": "retest",
+       "pivot_bars": 8,
+       "prominence_atr": 1.0,
+       "zone_atr": 0.25,
+       "bounce_need_trend": true,
+       "approach_max_atr": 2.5,
+       "break_need_lh": false,
+       "retest_bars": 15,
+       "risk_max_atr": 4.0,
+       "min_risk_atr": 0.5,
+       "htf_adx_tf": 60,
+       "htf_adx_len": 14,
+       "htf_adx_min": 20
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 1.5,
+       "tp1": 2.5,
+       "frac": 0.7,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 8,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 154,
+      "net": 62050,
+      "dd": 4112,
+      "nd": 15.09,
+      "win": 47.4,
+      "pf": 1.75,
+      "avg": 402.9,
+      "since": "2016-11-21",
+      "until": "2026-09-30",
+      "m3_trades": 1.0,
+      "m3_net": 140,
+      "m3_worst": -2625,
+      "m3_up": 48
+     }
+    },
+    {
+     "id": "ZS_15m_candle_dip",
+     "tag": "S7",
+     "engine": "desk",
+     "direction": "both",
+     "y": {
+      "name": "ZS_15m_candle_dip",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 15,
+      "module": "candle_dip",
+      "cls": "CandleDip",
+      "pine": "ZS_15m_candle_dip",
+      "params": {},
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "window_days": 60
+     },
+     "qcap": 0,
+     "max_day": 13,
+     "ref": {
+      "trades": 1542,
+      "net": 491700,
+      "dd": 47750,
+      "nd": 10.3,
+      "win": 45.6,
+      "pf": 1.42,
+      "avg": 318.9,
+      "since": "2016-11-07",
+      "until": "2026-10-20",
+      "m3_trades": 12.7,
+      "m3_net": 3155,
+      "m3_worst": -18212,
+      "m3_up": 57
+     }
+    }
+   ],
+   "ref": {
+    "trades": 3421,
+    "net": 1075391,
+    "dd": 37562,
+    "nd": 28.63,
+    "win": 47.0,
+    "pf": 1.51,
+    "avg": 314.3,
+    "since": "2016-10-18",
+    "until": "2026-10-25",
+    "m3_trades": 29.1,
+    "m3_net": 6998,
+    "m3_worst": -19400,
+    "m3_up": 70
+   }
+  },
+  {
+   "id": "ZS_30m",
+   "name": "ZS 30m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 30,
+   "pine": [
+    "ZS_30m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_30m_stflip_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_30m_stflip_20-400",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 30,
+      "strategy": "stflip",
+      "band": "20-400",
+      "entry": {
+       "n": 10,
+       "mult": 1.5,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 5,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.0,
+       "smode": 1.0,
+       "tp1R": 2.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 1.0,
+       "trStart": 1.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 210,
+      "net": 106638,
+      "dd": 7600,
+      "nd": 14.03,
+      "win": 59.0,
+      "pf": 1.84,
+      "avg": 507.8,
+      "since": "2017-05-18",
+      "until": "2026-10-09",
+      "m3_trades": 1.9,
+      "m3_net": 690,
+      "m3_worst": -3579,
+      "m3_up": 63
+     }
+    },
+    {
+     "id": "ZS_30m_flag_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_30m_flag_a",
+      "instrument": "ZS",
+      "timeframe": 30,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "trade_hours": "18:00-09:30",
+       "pole_min_bars": 8,
+       "adx_max": 25,
+       "flag_slope_atr": 1.0
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 1.875,
+       "tp1": 5.0,
+       "frac": 1.0,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 3,
+     "ref": {
+      "trades": 364,
+      "net": 58662,
+      "dd": 5450,
+      "nd": 10.76,
+      "win": 52.5,
+      "pf": 1.5,
+      "avg": 161.2,
+      "since": "2016-10-27",
+      "until": "2026-10-23",
+      "m3_trades": 3.4,
+      "m3_net": 453,
+      "m3_worst": -2612,
+      "m3_up": 53
+     }
+    },
+    {
+     "id": "ZS_30m_multitouch_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_30m_multitouch_a",
+      "instrument": "ZS",
+      "timeframe": 30,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "slope_max_atr": 0.2167,
+       "atr_reg_bars": "auto",
+       "atr_reg_min": 0.85,
+       "pivot_bars": 4,
+       "xf_vix_min": 15,
+       "break_atr": 0.0867
+      },
+      "exit": {
+       "sl_atr": 1.5,
+       "cap_pct": 0.5625,
+       "tp1": 5.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 3.99,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 12,
+     "max_day": 5,
+     "ref": {
+      "trades": 291,
+      "net": 215850,
+      "dd": 11300,
+      "nd": 19.1,
+      "win": 28.5,
+      "pf": 1.92,
+      "avg": 741.8,
+      "since": "2018-03-01",
+      "until": "2026-10-08",
+      "m3_trades": 2.2,
+      "m3_net": 1609,
+      "m3_worst": -5625,
+      "m3_up": 54
+     }
+    },
+    {
+     "id": "ZS_30m_zoneline_bounce_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_30m_zoneline_bounce_a",
+      "instrument": "ZS",
+      "timeframe": 30,
+      "pattern": "zoneline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "max_pivots": 16,
+       "min_touches": 3,
+       "min_gap_bars": 10,
+       "slope_min_atr": 0.0,
+       "slope_max_atr": 0.5,
+       "approach_bars": 5,
+       "confirm_bars": 6,
+       "risk_min_atr": 0.3,
+       "entry_mode": "bounce",
+       "pivot_bars": 5,
+       "prominence_atr": 0.5,
+       "zone_atr": 0.25,
+       "bounce_need_trend": true,
+       "approach_max_atr": 1.5,
+       "break_need_lh": true,
+       "retest_bars": 30,
+       "risk_max_atr": 3.0,
+       "atr_reg_bars": 960,
+       "atr_reg_min": 1.0
+      },
+      "exit": {
+       "sl_atr": 2.0,
+       "cap_pct": 1.5,
+       "tp1": 1.5,
+       "frac": 0.5,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 4,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 3,
+     "ref": {
+      "trades": 104,
+      "net": 46238,
+      "dd": 4250,
+      "nd": 10.88,
+      "win": 55.8,
+      "pf": 1.9,
+      "avg": 444.6,
+      "since": "2016-12-18",
+      "until": "2026-09-08",
+      "m3_trades": 1.0,
+      "m3_net": 316,
+      "m3_worst": -3012,
+      "m3_up": 48
+     }
+    }
+   ],
+   "ref": {
+    "trades": 969,
+    "net": 427388,
+    "dd": 17537,
+    "nd": 24.37,
+    "win": 47.1,
+    "pf": 1.81,
+    "avg": 441.1,
+    "since": "2016-10-27",
+    "until": "2026-10-23",
+    "m3_trades": 8.3,
+    "m3_net": 2966,
+    "m3_worst": -6788,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZS_60m",
+   "name": "ZS 60m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 60,
+   "pine": [
+    "ZS_60m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_60m_donchian_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_donchian_400-800",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "strategy": "donchian",
+      "band": "400-800",
+      "entry": {
+       "n": 20,
+       "ema": 0,
+       "adxMax": 30,
+       "sess": 1,
+       "rsiF": 0,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 6.0,
+       "smode": 1.0,
+       "tp1R": 1.5,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.5,
+       "trA": 8.0,
+       "trStart": 1.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 54.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 508,
+      "net": 81098,
+      "dd": 6975,
+      "nd": 11.63,
+      "win": 39.6,
+      "pf": 1.55,
+      "avg": 159.6,
+      "since": "2016-10-23",
+      "until": "2026-10-26",
+      "m3_trades": 4.5,
+      "m3_net": 619,
+      "m3_worst": -2600,
+      "m3_up": 57
+     }
+    },
+    {
+     "id": "ZS_60m_stflip_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_stflip_400-800",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "strategy": "stflip",
+      "band": "400-800",
+      "entry": {
+       "n": 10,
+       "mult": 3,
+       "sess": 0,
+       "rsiF": 0,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 1.5,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 0.5,
+       "trA": 0.5,
+       "trStart": 1.0,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 572,
+      "net": 115014,
+      "dd": 11238,
+      "nd": 10.23,
+      "win": 53.0,
+      "pf": 1.53,
+      "avg": 201.1,
+      "since": "2017-05-09",
+      "until": "2026-10-26",
+      "m3_trades": 5.0,
+      "m3_net": 331,
+      "m3_worst": -4500,
+      "m3_up": 50
+     }
+    },
+    {
+     "id": "ZS_60m_dip_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_dip_a",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "pattern": "dip",
+      "fills": "realistic",
+      "pattern_settings": {
+       "n": 50,
+       "look": 40,
+       "k": 1.0,
+       "hours": "18:00-09:30",
+       "xf_dadx_min": 20,
+       "xf_vix_max": 30,
+       "xf_hvr_max": 80,
+       "xf_hvr_min": 20
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 1.0,
+       "tp1": 4.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 7,
+     "ref": {
+      "trades": 250,
+      "net": 100300,
+      "dd": 6500,
+      "nd": 15.43,
+      "win": 41.6,
+      "pf": 1.7,
+      "avg": 401.2,
+      "since": "2017-05-10",
+      "until": "2026-10-09",
+      "m3_trades": 2.2,
+      "m3_net": 644,
+      "m3_worst": -3700,
+      "m3_up": 62
+     }
+    },
+    {
+     "id": "ZS_60m_ema_cross_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "ZS_60m_ema_cross_a",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "pattern": "ema_cross",
+      "fills": "realistic",
+      "pattern_settings": {
+       "fast": 5,
+       "slow": 21,
+       "hours": "all",
+       "side": 1,
+       "xf_vixr_min": 20,
+       "xf_vix_min": 15
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 1.0,
+       "tp1": 6.0,
+       "frac": 1.0,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 407,
+      "net": 124450,
+      "dd": 12012,
+      "nd": 10.36,
+      "win": 37.3,
+      "pf": 1.5,
+      "avg": 305.8,
+      "since": "2016-10-19",
+      "until": "2026-10-25",
+      "m3_trades": 3.9,
+      "m3_net": 1067,
+      "m3_worst": -6625,
+      "m3_up": 61
+     }
+    },
+    {
+     "id": "ZS_60m_multitouch_a",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_multitouch_a",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "min_risk_atr": 0.49,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 20,
+       "prominence_atr": 0.85,
+       "min_gap_bars": 10,
+       "break_atr": 0.25
+      },
+      "exit": {
+       "sl_atr": 1.5,
+       "cap_pct": 0.5,
+       "tp1": 7.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 1.5,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 12,
+     "max_day": 7,
+     "ref": {
+      "trades": 242,
+      "net": 181500,
+      "dd": 9675,
+      "nd": 18.76,
+      "win": 29.3,
+      "pf": 1.94,
+      "avg": 750.0,
+      "since": "2016-11-21",
+      "until": "2026-10-23",
+      "m3_trades": 1.8,
+      "m3_net": 437,
+      "m3_worst": -3550,
+      "m3_up": 38
+     }
+    },
+    {
+     "id": "ZS_60m_trendline_a",
+     "tag": "S6",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_trendline_a",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "max_age": 101,
+       "xf_vix_min": 15,
+       "pv_left": 10,
+       "max_span": 122,
+       "trade_hours": "18:00-09:30"
+      },
+      "exit": {
+       "sl_atr": 4.0,
+       "cap_pct": 1.875,
+       "tp1": 1.5,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 16.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 3,
+     "ref": {
+      "trades": 317,
+      "net": 83600,
+      "dd": 7638,
+      "nd": 10.95,
+      "win": 53.6,
+      "pf": 1.58,
+      "avg": 263.7,
+      "since": "2016-10-28",
+      "until": "2026-10-25",
+      "m3_trades": 2.6,
+      "m3_net": 161,
+      "m3_worst": -3088,
+      "m3_up": 55
+     }
+    },
+    {
+     "id": "ZS_60m_zoneline_bounce_a",
+     "tag": "S7",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_60m_zoneline_bounce_a",
+      "instrument": "ZS",
+      "timeframe": 60,
+      "pattern": "zoneline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "max_pivots": 16,
+       "min_touches": 3,
+       "min_gap_bars": 10,
+       "slope_min_atr": 0.0,
+       "slope_max_atr": 0.5,
+       "approach_bars": 5,
+       "confirm_bars": 6,
+       "risk_min_atr": 0.3,
+       "entry_mode": "bounce",
+       "pivot_bars": 5,
+       "prominence_atr": 0.5,
+       "zone_atr": 0.15,
+       "bounce_need_trend": false,
+       "approach_max_atr": 1.5,
+       "break_need_lh": true,
+       "retest_bars": 30,
+       "risk_max_atr": 2.0,
+       "min_risk_atr": 0.5
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 1.0,
+       "tp1": 2.0,
+       "frac": 1.0,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 3,
+     "ref": {
+      "trades": 185,
+      "net": 48112,
+      "dd": 4750,
+      "nd": 10.13,
+      "win": 52.4,
+      "pf": 1.7,
+      "avg": 260.1,
+      "since": "2016-10-28",
+      "until": "2026-10-23",
+      "m3_trades": 1.2,
+      "m3_net": 169,
+      "m3_worst": -2175,
+      "m3_up": 55
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2481,
+    "net": 734075,
+    "dd": 16025,
+    "nd": 45.81,
+    "win": 44.3,
+    "pf": 1.63,
+    "avg": 295.9,
+    "since": "2016-10-19",
+    "until": "2026-10-26",
+    "m3_trades": 21.2,
+    "m3_net": 3178,
+    "m3_worst": -8825,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZS_120m",
+   "name": "ZS 120m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 120,
+   "pine": [
+    "ZS_120m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_120m_multitouch_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZS_120m_multitouch_a",
+      "instrument": "ZS",
+      "timeframe": 120,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "prominence_atr": 0.9996,
+       "break_atr": 0.255,
+       "xf_rvol": 1.2
+      },
+      "exit": {
+       "sl_atr": 2.3958,
+       "cap_pct": 0.75,
+       "tp1": 4.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 2.9851,
+       "min_stop_ticks": 1,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 227,
+      "net": 156162,
+      "dd": 8750,
+      "nd": 17.85,
+      "win": 43.2,
+      "pf": 2.13,
+      "avg": 687.9,
+      "since": "2016-11-01",
+      "until": "2026-09-11",
+      "m3_trades": 2.0,
+      "m3_net": 329,
+      "m3_worst": -4875,
+      "m3_up": 46
+     }
+    }
+   ],
+   "ref": {
+    "trades": 227,
+    "net": 156162,
+    "dd": 8750,
+    "nd": 17.85,
+    "win": 43.2,
+    "pf": 2.13,
+    "avg": 687.9,
+    "since": "2016-11-01",
+    "until": "2026-09-11",
+    "m3_trades": 2.0,
+    "m3_net": 329,
+    "m3_worst": -4875,
+    "m3_up": 46
+   }
+  },
+  {
+   "id": "ZS_180m",
+   "name": "ZS 180m combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 180,
+   "pine": [
+    "ZS_180m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_180m_squeeze_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZS_180m_squeeze_20-400",
+      "engine": "grains",
+      "instrument": "ZS",
+      "timeframe": 180,
+      "strategy": "squeeze",
+      "band": "20-400",
+      "entry": {
+       "kk": 2.0,
+       "mb": 3,
+       "bk": 0,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 4.0,
+       "smode": 1.0,
+       "tp1R": 4.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 0.0,
+       "trStart": 0.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 202,
+      "net": 67250,
+      "dd": 5888,
+      "nd": 11.42,
+      "win": 54.0,
+      "pf": 1.84,
+      "avg": 332.9,
+      "since": "2016-11-07",
+      "until": "2026-10-26",
+      "m3_trades": 1.7,
+      "m3_net": 405,
+      "m3_worst": -2825,
+      "m3_up": 61
+     }
+    }
+   ],
+   "ref": {
+    "trades": 202,
+    "net": 67250,
+    "dd": 5888,
+    "nd": 11.42,
+    "win": 54.0,
+    "pf": 1.84,
+    "avg": 332.9,
+    "since": "2016-11-07",
+    "until": "2026-10-26",
+    "m3_trades": 1.7,
+    "m3_net": 405,
+    "m3_worst": -2825,
+    "m3_up": 61
+   }
+  },
+  {
+   "id": "ZS_1D",
+   "name": "ZS 1D combined",
+   "inst": "ZS",
+   "family": "Soybeans",
+   "tf": 1440,
+   "pine": [
+    "ZS_1D_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZS_1D_donchian",
+     "tag": "S1",
+     "engine": "desk",
+     "direction": "both",
+     "y": {
+      "name": "ZS_1D_donchian",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 1440,
+      "module": "daily",
+      "cls": "Daily",
+      "pine": "ZS_1D_donchian",
+      "params": {
+       "which": 3
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 170,
+      "net": 132090,
+      "dd": 21851,
+      "nd": 6.04,
+      "win": 55.3,
+      "pf": 2.06,
+      "avg": 777.0,
+      "since": "2017-01-30",
+      "until": "2026-10-12",
+      "m3_trades": 1.5,
+      "m3_net": 1343,
+      "m3_worst": -2688,
+      "m3_up": 69
+     }
+    },
+    {
+     "id": "ZS_1D_rsi21",
+     "tag": "S2",
+     "engine": "desk",
+     "direction": "both",
+     "y": {
+      "name": "ZS_1D_rsi21",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 1440,
+      "module": "daily",
+      "cls": "Daily",
+      "pine": "ZS_1D_rsi21",
+      "params": {
+       "which": 1
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 163,
+      "net": 76336,
+      "dd": 9320,
+      "nd": 8.19,
+      "win": 27.6,
+      "pf": 1.78,
+      "avg": 468.3,
+      "since": "2017-01-30",
+      "until": "2026-08-30",
+      "m3_trades": 1.6,
+      "m3_net": 895,
+      "m3_worst": -4698,
+      "m3_up": 53
+     }
+    },
+    {
+     "id": "ZS_1D_stoch",
+     "tag": "S3",
+     "engine": "desk",
+     "direction": "both",
+     "y": {
+      "name": "ZS_1D_stoch",
+      "engine": "desk",
+      "instrument": "ZS",
+      "timeframe": 1440,
+      "module": "daily",
+      "cls": "Daily",
+      "pine": "ZS_1D_stoch",
+      "params": {
+       "which": 2
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 157,
+      "net": 69357,
+      "dd": 8266,
+      "nd": 8.39,
+      "win": 45.9,
+      "pf": 1.7,
+      "avg": 441.8,
+      "since": "2017-01-19",
+      "until": "2026-10-25",
+      "m3_trades": 1.4,
+      "m3_net": 507,
+      "m3_worst": -3532,
+      "m3_up": 52
+     }
+    }
+   ],
+   "ref": {
+    "trades": 490,
+    "net": 277783,
+    "dd": 17198,
+    "nd": 16.15,
+    "win": 43.1,
+    "pf": 1.86,
+    "avg": 566.9,
+    "since": "2017-01-19",
+    "until": "2026-10-25",
+    "m3_trades": 4.4,
+    "m3_net": 2678,
+    "m3_worst": -5582,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZC_15m",
+   "name": "ZC 15m combined",
+   "inst": "ZC",
+   "family": "Corn",
+   "tf": 15,
+   "pine": [
+    "ZC_15m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZC_15m_emax_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZC_15m_emax_20-400",
+      "engine": "grains",
+      "instrument": "ZC",
+      "timeframe": 15,
+      "strategy": "emax",
+      "band": "20-400",
+      "entry": {
+       "fast": 13,
+       "slow": 34,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 3,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.8,
+       "smode": 0.0,
+       "tp1R": 6.0,
+       "frac": 0.5,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 0.0,
+       "trStart": 2.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 224,
+      "net": 27475,
+      "dd": 2325,
+      "nd": 11.82,
+      "win": 34.4,
+      "pf": 2.08,
+      "avg": 122.7,
+      "since": "2017-05-09",
+      "until": "2026-10-19",
+      "m3_trades": 1.8,
+      "m3_net": -16,
+      "m3_worst": -1500,
+      "m3_up": 33
+     }
+    }
+   ],
+   "ref": {
+    "trades": 224,
+    "net": 27475,
+    "dd": 2325,
+    "nd": 11.82,
+    "win": 34.4,
+    "pf": 2.08,
+    "avg": 122.7,
+    "since": "2017-05-09",
+    "until": "2026-10-19",
+    "m3_trades": 1.8,
+    "m3_net": -16,
+    "m3_worst": -1500,
+    "m3_up": 33
+   }
+  },
+  {
+   "id": "ZC_60m",
+   "name": "ZC 60m combined",
+   "inst": "ZC",
+   "family": "Corn",
+   "tf": 60,
+   "pine": [
+    "ZC_60m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZC_60m_trendline_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "ZC_60m_trendline_a",
+      "instrument": "ZC",
+      "timeframe": 60,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "pv_left": 5,
+       "pv_right": 3,
+       "min_span": 5,
+       "max_span": 60,
+       "max_age": 10,
+       "break_atr": 0.0,
+       "min_risk_atr": 0.5,
+       "trend_tf": 60,
+       "trend_ema": 50,
+       "trend_slope": 3,
+       "htf_adx_tf": 60,
+       "htf_adx_len": 14,
+       "htf_adx_min": 0,
+       "htf_adx_max": 20
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 1.5,
+       "tp1": 1.0,
+       "frac": 0.5,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 8,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 3,
+     "ref": {
+      "trades": 147,
+      "net": 39412,
+      "dd": 3412,
+      "nd": 11.55,
+      "win": 61.9,
+      "pf": 1.75,
+      "avg": 268.1,
+      "since": "2016-10-26",
+      "until": "2026-09-20",
+      "m3_trades": 1.1,
+      "m3_net": 215,
+      "m3_worst": -2150,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 147,
+    "net": 39412,
+    "dd": 3412,
+    "nd": 11.55,
+    "win": 61.9,
+    "pf": 1.75,
+    "avg": 268.1,
+    "since": "2016-10-26",
+    "until": "2026-09-20",
+    "m3_trades": 1.1,
+    "m3_net": 215,
+    "m3_worst": -2150,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "ZW_5m",
+   "name": "ZW 5m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 5,
+   "pine": [
+    "ZW_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_5m_drive_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_5m_drive_400-800",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 5,
+      "strategy": "drive",
+      "band": "400-800",
+      "entry": {
+       "k": 1,
+       "thr": 0.1,
+       "dSess": 1,
+       "mode": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 0.0,
+       "trA": 0.5,
+       "trStart": 1.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 54.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 692,
+      "net": 61838,
+      "dd": 5088,
+      "nd": 12.15,
+      "win": 68.4,
+      "pf": 1.51,
+      "avg": 89.4,
+      "since": "2017-01-10",
+      "until": "2026-12-16",
+      "m3_trades": 6.1,
+      "m3_net": 246,
+      "m3_worst": -2500,
+      "m3_up": 54
+     }
+    }
+   ],
+   "ref": {
+    "trades": 692,
+    "net": 61838,
+    "dd": 5088,
+    "nd": 12.15,
+    "win": 68.4,
+    "pf": 1.51,
+    "avg": 89.4,
+    "since": "2017-01-10",
+    "until": "2026-12-16",
+    "m3_trades": 6.1,
+    "m3_net": 246,
+    "m3_worst": -2500,
+    "m3_up": 54
+   }
+  },
+  {
+   "id": "ZW_15m",
+   "name": "ZW 15m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 15,
+   "pine": [
+    "ZW_15m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_15m_orb_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_15m_orb_400-800",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 15,
+      "strategy": "orb",
+      "band": "400-800",
+      "entry": {
+       "orbSess": 0,
+       "W": 8,
+       "buf": 0.1,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 3.0,
+       "frac": 1.0,
+       "tp2R": 3.0,
+       "beR": 0.5,
+       "trA": 0.0,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 459,
+      "net": 112479,
+      "dd": 9652,
+      "nd": 11.65,
+      "win": 43.8,
+      "pf": 1.58,
+      "avg": 245.1,
+      "since": "2017-08-01",
+      "until": "2026-12-16",
+      "m3_trades": 4.3,
+      "m3_net": 528,
+      "m3_worst": -4603,
+      "m3_up": 58
+     }
+    }
+   ],
+   "ref": {
+    "trades": 459,
+    "net": 112479,
+    "dd": 9652,
+    "nd": 11.65,
+    "win": 43.8,
+    "pf": 1.58,
+    "avg": 245.1,
+    "since": "2017-08-01",
+    "until": "2026-12-16",
+    "m3_trades": 4.3,
+    "m3_net": 528,
+    "m3_worst": -4603,
+    "m3_up": 58
+   }
+  },
+  {
+   "id": "ZW_45m",
+   "name": "ZW 45m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 45,
+   "pine": [
+    "ZW_45m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_45m_rsi_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_45m_rsi_20-400",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 45,
+      "strategy": "rsi",
+      "band": "20-400",
+      "entry": {
+       "n": 7,
+       "ema": 20,
+       "adxMax": 20,
+       "mid": 45,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.8,
+       "smode": 1.0,
+       "tp1R": 1.0,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 0.5,
+       "trA": 0.75,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 54.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 377,
+      "net": 72180,
+      "dd": 6212,
+      "nd": 11.62,
+      "win": 49.3,
+      "pf": 1.59,
+      "avg": 191.5,
+      "since": "2017-08-04",
+      "until": "2026-12-16",
+      "m3_trades": 3.8,
+      "m3_net": 266,
+      "m3_worst": -3775,
+      "m3_up": 58
+     }
+    }
+   ],
+   "ref": {
+    "trades": 377,
+    "net": 72180,
+    "dd": 6212,
+    "nd": 11.62,
+    "win": 49.3,
+    "pf": 1.59,
+    "avg": 191.5,
+    "since": "2017-08-04",
+    "until": "2026-12-16",
+    "m3_trades": 3.8,
+    "m3_net": 266,
+    "m3_worst": -3775,
+    "m3_up": 58
+   }
+  },
+  {
+   "id": "ZW_60m",
+   "name": "ZW 60m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 60,
+   "pine": [
+    "ZW_60m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_60m_emax_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_60m_emax_20-400",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 60,
+      "strategy": "emax",
+      "band": "20-400",
+      "entry": {
+       "fast": 9,
+       "slow": 34,
+       "sess": 1,
+       "rsiF": 0,
+       "ivr": 1,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 4.0,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 1.0,
+       "trA": 5.0,
+       "trStart": 0.0,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 54.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 245,
+      "net": 41620,
+      "dd": 3039,
+      "nd": 13.7,
+      "win": 64.1,
+      "pf": 1.78,
+      "avg": 169.9,
+      "since": "2017-08-10",
+      "until": "2026-12-16",
+      "m3_trades": 2.4,
+      "m3_net": 191,
+      "m3_worst": -2441,
+      "m3_up": 67
+     }
+    }
+   ],
+   "ref": {
+    "trades": 245,
+    "net": 41620,
+    "dd": 3039,
+    "nd": 13.7,
+    "win": 64.1,
+    "pf": 1.78,
+    "avg": 169.9,
+    "since": "2017-08-10",
+    "until": "2026-12-16",
+    "m3_trades": 2.4,
+    "m3_net": 191,
+    "m3_worst": -2441,
+    "m3_up": 67
+   }
+  },
+  {
+   "id": "ZW_90m",
+   "name": "ZW 90m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 90,
+   "pine": [
+    "ZW_90m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_90m_ibnr_800+",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_90m_ibnr_800+",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 90,
+      "strategy": "ibnr",
+      "band": "800+",
+      "entry": {
+       "kind": 4,
+       "W": 1,
+       "buf": 0.1,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 1.0,
+       "trA": 0.0,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 54.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 913,
+      "net": 123147,
+      "dd": 12295,
+      "nd": 10.02,
+      "win": 61.6,
+      "pf": 1.39,
+      "avg": 134.9,
+      "since": "2017-01-10",
+      "until": "2026-12-16",
+      "m3_trades": 7.7,
+      "m3_net": 916,
+      "m3_worst": -3364,
+      "m3_up": 68
+     }
+    }
+   ],
+   "ref": {
+    "trades": 913,
+    "net": 123147,
+    "dd": 12295,
+    "nd": 10.02,
+    "win": 61.6,
+    "pf": 1.39,
+    "avg": 134.9,
+    "since": "2017-01-10",
+    "until": "2026-12-16",
+    "m3_trades": 7.7,
+    "m3_net": 916,
+    "m3_worst": -3364,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZW_120m",
+   "name": "ZW 120m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 120,
+   "pine": [
+    "ZW_120m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_120m_rsi_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_120m_rsi_400-800",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 120,
+      "strategy": "rsi",
+      "band": "400-800",
+      "entry": {
+       "n": 7,
+       "ema": 20,
+       "adxMax": 100,
+       "mid": 45,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 1.0,
+       "tp1R": 0.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 8.0,
+       "trStart": 2.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 368,
+      "net": 65582,
+      "dd": 5050,
+      "nd": 12.99,
+      "win": 32.9,
+      "pf": 1.65,
+      "avg": 178.2,
+      "since": "2016-12-29",
+      "until": "2026-12-04",
+      "m3_trades": 3.2,
+      "m3_net": 449,
+      "m3_worst": -2300,
+      "m3_up": 53
+     }
+    }
+   ],
+   "ref": {
+    "trades": 368,
+    "net": 65582,
+    "dd": 5050,
+    "nd": 12.99,
+    "win": 32.9,
+    "pf": 1.65,
+    "avg": 178.2,
+    "since": "2016-12-29",
+    "until": "2026-12-04",
+    "m3_trades": 3.2,
+    "m3_net": 449,
+    "m3_worst": -2300,
+    "m3_up": 53
+   }
+  },
+  {
+   "id": "ZW_180m",
+   "name": "ZW 180m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 180,
+   "pine": [
+    "ZW_180m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_180m_stoch_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_180m_stoch_20-400",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 180,
+      "strategy": "stoch",
+      "band": "20-400",
+      "entry": {
+       "n": 9,
+       "sm": 3,
+       "os": 40,
+       "adxMax": 100,
+       "sess": 1,
+       "rsiF": 0,
+       "ivr": 2,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 2.0,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 0.0,
+       "trA": 0.35,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 200,
+      "net": 83075,
+      "dd": 5262,
+      "nd": 15.79,
+      "win": 57.0,
+      "pf": 2.23,
+      "avg": 415.4,
+      "since": "2017-08-02",
+      "until": "2026-12-16",
+      "m3_trades": 1.8,
+      "m3_net": 449,
+      "m3_worst": -2312,
+      "m3_up": 52
+     }
+    }
+   ],
+   "ref": {
+    "trades": 200,
+    "net": 83075,
+    "dd": 5262,
+    "nd": 15.79,
+    "win": 57.0,
+    "pf": 2.23,
+    "avg": 415.4,
+    "since": "2017-08-02",
+    "until": "2026-12-16",
+    "m3_trades": 1.8,
+    "m3_net": 449,
+    "m3_worst": -2312,
+    "m3_up": 52
+   }
+  },
+  {
+   "id": "ZW_240m",
+   "name": "ZW 240m combined",
+   "inst": "ZW",
+   "family": "Wheat",
+   "tf": 240,
+   "pine": [
+    "ZW_240m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZW_240m_stoch_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZW_240m_stoch_400-800",
+      "engine": "grains",
+      "instrument": "ZW",
+      "timeframe": 240,
+      "strategy": "stoch",
+      "band": "400-800",
+      "entry": {
+       "n": 14,
+       "sm": 2,
+       "os": 40,
+       "adxMax": 100,
+       "sess": 0,
+       "rsiF": 4,
+       "ivr": 0,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.3,
+       "smode": 1.0,
+       "tp1R": 2.0,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 1.0,
+       "trA": 0.75,
+       "trStart": 0.5,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 32.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 461,
+      "net": 113893,
+      "dd": 10904,
+      "nd": 10.45,
+      "win": 39.0,
+      "pf": 1.46,
+      "avg": 247.1,
+      "since": "2017-01-10",
+      "until": "2026-12-13",
+      "m3_trades": 3.4,
+      "m3_net": 1106,
+      "m3_worst": -5345,
+      "m3_up": 63
+     }
+    }
+   ],
+   "ref": {
+    "trades": 461,
+    "net": 113893,
+    "dd": 10904,
+    "nd": 10.45,
+    "win": 39.0,
+    "pf": 1.46,
+    "avg": 247.1,
+    "since": "2017-01-10",
+    "until": "2026-12-13",
+    "m3_trades": 3.4,
+    "m3_net": 1106,
+    "m3_worst": -5345,
+    "m3_up": 63
+   }
+  },
+  {
+   "id": "ZL_5m",
+   "name": "ZL 5m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 5,
+   "pine": [
+    "ZL_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_5m_pdhl_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_5m_pdhl_20-400",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 5,
+      "strategy": "pdhl",
+      "band": "20-400",
+      "entry": {
+       "mode": 0,
+       "buf": 0,
+       "sess": 0,
+       "rsiF": 0,
+       "ivr": 5,
+       "wb": 2
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 1.0,
+       "tp2R": 3.0,
+       "beR": 0.5,
+       "trA": 0.5,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 256,
+      "net": 43398,
+      "dd": 3900,
+      "nd": 11.13,
+      "win": 77.7,
+      "pf": 1.87,
+      "avg": 169.5,
+      "since": "2017-07-12",
+      "until": "2026-12-16",
+      "m3_trades": 2.1,
+      "m3_net": 370,
+      "m3_worst": -2238,
+      "m3_up": 81
+     }
+    },
+    {
+     "id": "ZL_5m_wopen_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_5m_wopen_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 5,
+      "strategy": "wopen",
+      "band": "400-800",
+      "entry": {
+       "N": 165,
+       "V": 20,
+       "ref": 1,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 1,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 3.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 0.5,
+       "trStart": 1.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 9,
+     "ref": {
+      "trades": 511,
+      "net": 45866,
+      "dd": 3066,
+      "nd": 14.96,
+      "win": 48.7,
+      "pf": 1.55,
+      "avg": 89.8,
+      "since": "2017-09-01",
+      "until": "2026-11-19",
+      "m3_trades": 5.8,
+      "m3_net": 524,
+      "m3_worst": -1333,
+      "m3_up": 74
+     }
+    }
+   ],
+   "ref": {
+    "trades": 767,
+    "net": 89265,
+    "dd": 6244,
+    "nd": 14.3,
+    "win": 58.4,
+    "pf": 1.67,
+    "avg": 116.4,
+    "since": "2017-07-12",
+    "until": "2026-12-16",
+    "m3_trades": 7.9,
+    "m3_net": 895,
+    "m3_worst": -2238,
+    "m3_up": 75
+   }
+  },
+  {
+   "id": "ZL_10m",
+   "name": "ZL 10m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 10,
+   "pine": [
+    "ZL_10m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_10m_ibnr_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_10m_ibnr_20-400",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 10,
+      "strategy": "ibnr",
+      "band": "20-400",
+      "entry": {
+       "kind": 0,
+       "W": 2,
+       "buf": 0,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 1,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 1.0,
+       "tp1R": 1.5,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 1.0,
+       "trA": 5.0,
+       "trStart": 1.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 112.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 520,
+      "net": 54426,
+      "dd": 5089,
+      "nd": 10.7,
+      "win": 55.8,
+      "pf": 1.41,
+      "avg": 104.7,
+      "since": "2017-08-31",
+      "until": "2026-11-20",
+      "m3_trades": 5.3,
+      "m3_net": 430,
+      "m3_worst": -2250,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "ZL_10m_ibnr_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_10m_ibnr_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 10,
+      "strategy": "ibnr",
+      "band": "400-800",
+      "entry": {
+       "kind": 4,
+       "W": 2,
+       "buf": 0.25,
+       "sess": 1,
+       "rsiF": 1,
+       "ivr": 1,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.8,
+       "smode": 0.0,
+       "tp1R": 4.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.0,
+       "trA": 0.15,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 347,
+      "net": 95537,
+      "dd": 8120,
+      "nd": 11.77,
+      "win": 49.9,
+      "pf": 1.62,
+      "avg": 275.3,
+      "since": "2017-08-31",
+      "until": "2026-11-20",
+      "m3_trades": 3.6,
+      "m3_net": 2142,
+      "m3_worst": -2960,
+      "m3_up": 79
+     }
+    }
+   ],
+   "ref": {
+    "trades": 867,
+    "net": 149963,
+    "dd": 8710,
+    "nd": 17.22,
+    "win": 53.4,
+    "pf": 1.52,
+    "avg": 173.0,
+    "since": "2017-08-31",
+    "until": "2026-11-20",
+    "m3_trades": 8.9,
+    "m3_net": 2572,
+    "m3_worst": -4151,
+    "m3_up": 75
+   }
+  },
+  {
+   "id": "ZL_15m",
+   "name": "ZL 15m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 15,
+   "pine": [
+    "ZL_15m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_15m_orb_800+",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_15m_orb_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 15,
+      "strategy": "orb",
+      "band": "800+",
+      "entry": {
+       "orbSess": 2,
+       "W": 16,
+       "buf": 0.1,
+       "rsiF": 0,
+       "ivr": 1,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.15,
+       "smode": 1.0,
+       "tp1R": 6.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.0,
+       "trA": 0.75,
+       "trStart": 2.0,
+       "hold": 960.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 4.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 836,
+      "net": 162245,
+      "dd": 12797,
+      "nd": 12.68,
+      "win": 29.5,
+      "pf": 1.48,
+      "avg": 194.1,
+      "since": "2017-09-01",
+      "until": "2026-11-18",
+      "m3_trades": 9.5,
+      "m3_net": 2205,
+      "m3_worst": -7925,
+      "m3_up": 68
+     }
+    },
+    {
+     "id": "ZL_15m_stflip_800+",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_15m_stflip_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 15,
+      "strategy": "stflip",
+      "band": "800+",
+      "entry": {
+       "n": 21,
+       "mult": 3,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 3.0,
+       "smode": 1.0,
+       "tp1R": 6.0,
+       "frac": 1.0,
+       "tp2R": 3.0,
+       "beR": 2.0,
+       "trA": 8.0,
+       "trStart": 0.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 9,
+     "ref": {
+      "trades": 1317,
+      "net": 134073,
+      "dd": 12417,
+      "nd": 10.8,
+      "win": 29.5,
+      "pf": 1.28,
+      "avg": 101.8,
+      "since": "2017-07-20",
+      "until": "2026-12-14",
+      "m3_trades": 12.0,
+      "m3_net": 1592,
+      "m3_worst": -3676,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2153,
+    "net": 296318,
+    "dd": 18623,
+    "nd": 15.91,
+    "win": 29.5,
+    "pf": 1.36,
+    "avg": 137.6,
+    "since": "2017-07-20",
+    "until": "2026-12-14",
+    "m3_trades": 21.5,
+    "m3_net": 3797,
+    "m3_worst": -8285,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZL_20m",
+   "name": "ZL 20m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 20,
+   "pine": [
+    "ZL_20m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_20m_candle_dip_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_20m_candle_dip_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 20,
+      "strategy": "candle_dip",
+      "band": "400-800",
+      "entry": {
+       "look": 10,
+       "volMin": 0,
+       "useVwap": false,
+       "offAtr": 0.75,
+       "waitB": 4,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 1.0,
+       "tp1R": 1.5,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 2.0,
+       "trA": 0.25,
+       "trStart": 2.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 600,
+      "net": 122699,
+      "dd": 9192,
+      "nd": 13.35,
+      "win": 48.2,
+      "pf": 1.45,
+      "avg": 204.5,
+      "since": "2017-07-19",
+      "until": "2026-12-14",
+      "m3_trades": 5.8,
+      "m3_net": 1337,
+      "m3_worst": -4754,
+      "m3_up": 74
+     }
+    },
+    {
+     "id": "ZL_20m_donchian_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_20m_donchian_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 20,
+      "strategy": "donchian",
+      "band": "400-800",
+      "entry": {
+       "n": 10,
+       "ema": 100,
+       "adxMax": 30,
+       "sess": 2,
+       "rsiF": 1,
+       "ivr": 1,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 4.0,
+       "smode": 1.0,
+       "tp1R": 2.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 5.0,
+       "trStart": 1.0,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 507,
+      "net": 79701,
+      "dd": 4614,
+      "nd": 17.27,
+      "win": 47.7,
+      "pf": 1.64,
+      "avg": 157.2,
+      "since": "2017-09-01",
+      "until": "2026-11-17",
+      "m3_trades": 5.6,
+      "m3_net": 729,
+      "m3_worst": -2153,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "ZL_20m_emax_400-800",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_20m_emax_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 20,
+      "strategy": "emax",
+      "band": "400-800",
+      "entry": {
+       "fast": 20,
+       "slow": 100,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 1.0,
+       "tp1R": 0.0,
+       "frac": 0.5,
+       "tp2R": 5.0,
+       "beR": 0.5,
+       "trA": 0.0,
+       "trStart": 0.5,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 434,
+      "net": 83142,
+      "dd": 7026,
+      "nd": 11.83,
+      "win": 49.3,
+      "pf": 1.64,
+      "avg": 191.6,
+      "since": "2017-01-16",
+      "until": "2026-12-10",
+      "m3_trades": 3.8,
+      "m3_net": 573,
+      "m3_worst": -3162,
+      "m3_up": 51
+     }
+    },
+    {
+     "id": "ZL_20m_ibnr_800+",
+     "tag": "S4",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_20m_ibnr_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 20,
+      "strategy": "ibnr",
+      "band": "800+",
+      "entry": {
+       "kind": 0,
+       "W": 1,
+       "buf": 0.1,
+       "sess": 2,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.3,
+       "smode": 0.0,
+       "tp1R": 3.0,
+       "frac": 1.0,
+       "tp2R": 5.0,
+       "beR": 2.0,
+       "trA": 0.75,
+       "trStart": 0.5,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 8.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 1064,
+      "net": 305092,
+      "dd": 20779,
+      "nd": 14.68,
+      "win": 30.0,
+      "pf": 1.32,
+      "avg": 286.7,
+      "since": "2017-07-20",
+      "until": "2026-12-14",
+      "m3_trades": 9.7,
+      "m3_net": 4811,
+      "m3_worst": -12792,
+      "m3_up": 66
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2605,
+    "net": 590634,
+    "dd": 23378,
+    "nd": 25.26,
+    "win": 40.8,
+    "pf": 1.4,
+    "avg": 226.7,
+    "since": "2017-01-16",
+    "until": "2026-12-14",
+    "m3_trades": 24.9,
+    "m3_net": 7449,
+    "m3_worst": -9045,
+    "m3_up": 73
+   }
+  },
+  {
+   "id": "ZL_30m",
+   "name": "ZL 30m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 30,
+   "pine": [
+    "ZL_30m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_30m_drive_800+",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_30m_drive_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 30,
+      "strategy": "drive",
+      "band": "800+",
+      "entry": {
+       "k": 4,
+       "thr": 0.1,
+       "dSess": 2,
+       "mode": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 4.0,
+       "smode": 0.0,
+       "tp1R": 1.0,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 0.0,
+       "trA": 0.0,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 888,
+      "net": 78528,
+      "dd": 7680,
+      "nd": 10.22,
+      "win": 48.9,
+      "pf": 1.28,
+      "avg": 88.4,
+      "since": "2017-01-12",
+      "until": "2026-12-15",
+      "m3_trades": 7.1,
+      "m3_net": 806,
+      "m3_worst": -5034,
+      "m3_up": 62
+     }
+    },
+    {
+     "id": "ZL_30m_orb_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_30m_orb_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 30,
+      "strategy": "orb",
+      "band": "400-800",
+      "entry": {
+       "orbSess": 0,
+       "W": 32,
+       "buf": 0.25,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 3.0,
+       "smode": 0.0,
+       "tp1R": 1.5,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 3.0,
+       "trStart": 1.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 924,
+      "net": 100125,
+      "dd": 6324,
+      "nd": 15.83,
+      "win": 55.3,
+      "pf": 1.37,
+      "avg": 108.4,
+      "since": "2017-07-20",
+      "until": "2026-12-14",
+      "m3_trades": 8.5,
+      "m3_net": 869,
+      "m3_worst": -3743,
+      "m3_up": 61
+     }
+    },
+    {
+     "id": "ZL_30m_stoch_400-800",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_30m_stoch_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 30,
+      "strategy": "stoch",
+      "band": "400-800",
+      "entry": {
+       "n": 5,
+       "sm": 2,
+       "os": 20,
+       "adxMax": 100,
+       "sess": 2,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 0.0,
+       "trA": 0.75,
+       "trStart": 0.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 508,
+      "net": 40847,
+      "dd": 3096,
+      "nd": 13.19,
+      "win": 48.0,
+      "pf": 1.51,
+      "avg": 80.4,
+      "since": "2017-01-26",
+      "until": "2026-12-06",
+      "m3_trades": 3.9,
+      "m3_net": 326,
+      "m3_worst": -1412,
+      "m3_up": 61
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2320,
+    "net": 219500,
+    "dd": 11733,
+    "nd": 18.71,
+    "win": 51.2,
+    "pf": 1.35,
+    "avg": 94.6,
+    "since": "2017-01-12",
+    "until": "2026-12-15",
+    "m3_trades": 19.5,
+    "m3_net": 1982,
+    "m3_worst": -9065,
+    "m3_up": 76
+   }
+  },
+  {
+   "id": "ZL_45m",
+   "name": "ZL 45m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 45,
+   "pine": [
+    "ZL_45m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_45m_bbmr_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_45m_bbmr_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 45,
+      "strategy": "bbmr",
+      "band": "400-800",
+      "entry": {
+       "n": 10,
+       "k": 2,
+       "rN": 3,
+       "lv": 10,
+       "tr": 0,
+       "sess": 1,
+       "rsiF": 0,
+       "ivr": 2,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.3,
+       "smode": 0.0,
+       "tp1R": 4.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 0.75,
+       "trStart": 1.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 6.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 445,
+      "net": 207857,
+      "dd": 18357,
+      "nd": 11.32,
+      "win": 36.0,
+      "pf": 1.52,
+      "avg": 467.1,
+      "since": "2017-07-13",
+      "until": "2026-12-16",
+      "m3_trades": 3.1,
+      "m3_net": 1368,
+      "m3_worst": -7280,
+      "m3_up": 50
+     }
+    },
+    {
+     "id": "ZL_45m_candle_dip_800+",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_45m_candle_dip_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 45,
+      "strategy": "candle_dip",
+      "band": "800+",
+      "entry": {
+       "look": 30,
+       "volMin": 0,
+       "useVwap": false,
+       "offAtr": 0.5,
+       "waitB": 8,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.4,
+       "smode": 0.0,
+       "tp1R": 1.5,
+       "frac": 0.5,
+       "tp2R": 8.0,
+       "beR": 0.5,
+       "trA": 1.0,
+       "trStart": 0.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 3.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 693,
+      "net": 99443,
+      "dd": 6827,
+      "nd": 14.57,
+      "win": 26.8,
+      "pf": 1.57,
+      "avg": 143.5,
+      "since": "2017-01-12",
+      "until": "2026-12-16",
+      "m3_trades": 6.4,
+      "m3_net": 1221,
+      "m3_worst": -4073,
+      "m3_up": 70
+     }
+    },
+    {
+     "id": "ZL_45m_ibnr_800+",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_45m_ibnr_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 45,
+      "strategy": "ibnr",
+      "band": "800+",
+      "entry": {
+       "kind": 4,
+       "W": 1,
+       "buf": 0,
+       "sess": 2,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 1.0,
+       "frac": 0.5,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 0.75,
+       "trStart": 0.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 936,
+      "net": 87924,
+      "dd": 7499,
+      "nd": 11.73,
+      "win": 48.7,
+      "pf": 1.35,
+      "avg": 93.9,
+      "since": "2017-07-20",
+      "until": "2026-12-14",
+      "m3_trades": 8.9,
+      "m3_net": 703,
+      "m3_worst": -4267,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "ZL_45m_squeeze_800+",
+     "tag": "S4",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_45m_squeeze_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 45,
+      "strategy": "squeeze",
+      "band": "800+",
+      "entry": {
+       "kk": 2.0,
+       "mb": 3,
+       "bk": 0.5,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 3.0,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 0.5,
+       "tp2R": 5.0,
+       "beR": 1.0,
+       "trA": 3.0,
+       "trStart": 0.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 743,
+      "net": 69550,
+      "dd": 4799,
+      "nd": 14.49,
+      "win": 61.0,
+      "pf": 1.45,
+      "avg": 93.6,
+      "since": "2016-12-21",
+      "until": "2026-12-15",
+      "m3_trades": 6.3,
+      "m3_net": 644,
+      "m3_worst": -2126,
+      "m3_up": 51
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2817,
+    "net": 464774,
+    "dd": 19271,
+    "nd": 24.12,
+    "win": 44.6,
+    "pf": 1.47,
+    "avg": 165.0,
+    "since": "2016-12-21",
+    "until": "2026-12-16",
+    "m3_trades": 24.7,
+    "m3_net": 3936,
+    "m3_worst": -5636,
+    "m3_up": 65
+   }
+  },
+  {
+   "id": "ZL_60m",
+   "name": "ZL 60m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 60,
+   "pine": [
+    "ZL_60m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_60m_candle_dip_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_candle_dip_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "candle_dip",
+      "band": "400-800",
+      "entry": {
+       "look": 5,
+       "volMin": 1,
+       "useVwap": true,
+       "offAtr": 0.25,
+       "waitB": 4,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 1.5,
+       "smode": 1.0,
+       "tp1R": 1.0,
+       "frac": 0.5,
+       "tp2R": 0.0,
+       "beR": 1.0,
+       "trA": 5.0,
+       "trStart": 1.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 5.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 455,
+      "net": 182120,
+      "dd": 17330,
+      "nd": 10.51,
+      "win": 53.6,
+      "pf": 1.58,
+      "avg": 400.3,
+      "since": "2017-07-21",
+      "until": "2026-12-14",
+      "m3_trades": 4.1,
+      "m3_net": 1844,
+      "m3_worst": -8583,
+      "m3_up": 63
+     }
+    },
+    {
+     "id": "ZL_60m_emax_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_emax_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "emax",
+      "band": "400-800",
+      "entry": {
+       "fast": 13,
+       "slow": 20,
+       "sess": 1,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.4,
+       "smode": 1.0,
+       "tp1R": 6.0,
+       "frac": 1.0,
+       "tp2R": 8.0,
+       "beR": 0.0,
+       "trA": 0.75,
+       "trStart": 0.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 662,
+      "net": 142888,
+      "dd": 9994,
+      "nd": 14.3,
+      "win": 35.2,
+      "pf": 1.6,
+      "avg": 215.8,
+      "since": "2017-01-17",
+      "until": "2026-12-15",
+      "m3_trades": 5.9,
+      "m3_net": 422,
+      "m3_worst": -5253,
+      "m3_up": 49
+     }
+    },
+    {
+     "id": "ZL_60m_rsi_400-800",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_rsi_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "rsi",
+      "band": "400-800",
+      "entry": {
+       "n": 21,
+       "ema": 50,
+       "adxMax": 20,
+       "mid": 55,
+       "sess": 0,
+       "rsiF": 0,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.0,
+       "smode": 1.0,
+       "tp1R": 2.0,
+       "frac": 1.0,
+       "tp2R": 3.0,
+       "beR": 0.0,
+       "trA": 1.0,
+       "trStart": 0.0,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 454,
+      "net": 97096,
+      "dd": 7720,
+      "nd": 12.58,
+      "win": 50.4,
+      "pf": 1.51,
+      "avg": 213.9,
+      "since": "2017-01-11",
+      "until": "2026-12-10",
+      "m3_trades": 4.1,
+      "m3_net": 654,
+      "m3_worst": -5583,
+      "m3_up": 57
+     }
+    },
+    {
+     "id": "ZL_60m_squeeze_800+",
+     "tag": "S4",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_squeeze_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "squeeze",
+      "band": "800+",
+      "entry": {
+       "kk": 2.0,
+       "mb": 6,
+       "bk": 0,
+       "sess": 0,
+       "rsiF": 0,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 1.0,
+       "tp1R": 4.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 5.0,
+       "trStart": 0.0,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 772,
+      "net": 166796,
+      "dd": 15274,
+      "nd": 10.92,
+      "win": 37.0,
+      "pf": 1.42,
+      "avg": 216.1,
+      "since": "2016-12-28",
+      "until": "2026-12-10",
+      "m3_trades": 6.1,
+      "m3_net": 990,
+      "m3_worst": -7860,
+      "m3_up": 49
+     }
+    },
+    {
+     "id": "ZL_60m_stflip_800+",
+     "tag": "S5",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_stflip_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "stflip",
+      "band": "800+",
+      "entry": {
+       "n": 10,
+       "mult": 3,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.8,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.5,
+       "trA": 0.25,
+       "trStart": 0.5,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 643,
+      "net": 67119,
+      "dd": 4009,
+      "nd": 16.74,
+      "win": 66.1,
+      "pf": 1.5,
+      "avg": 104.4,
+      "since": "2017-07-23",
+      "until": "2026-12-11",
+      "m3_trades": 6.0,
+      "m3_net": 708,
+      "m3_worst": -1788,
+      "m3_up": 70
+     }
+    },
+    {
+     "id": "ZL_60m_stoch_400-800",
+     "tag": "S6",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_60m_stoch_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 60,
+      "strategy": "stoch",
+      "band": "400-800",
+      "entry": {
+       "n": 9,
+       "sm": 2,
+       "os": 40,
+       "adxMax": 25,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.4,
+       "smode": 1.0,
+       "tp1R": 0.0,
+       "frac": 0.5,
+       "tp2R": 8.0,
+       "beR": 1.0,
+       "trA": 0.0,
+       "trStart": 1.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 3.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 7,
+     "ref": {
+      "trades": 491,
+      "net": 215652,
+      "dd": 17136,
+      "nd": 12.58,
+      "win": 18.3,
+      "pf": 1.73,
+      "avg": 439.2,
+      "since": "2017-07-26",
+      "until": "2026-12-13",
+      "m3_trades": 4.6,
+      "m3_net": 3662,
+      "m3_worst": -10098,
+      "m3_up": 53
+     }
+    }
+   ],
+   "ref": {
+    "trades": 3477,
+    "net": 871671,
+    "dd": 33457,
+    "nd": 26.05,
+    "win": 43.3,
+    "pf": 1.55,
+    "avg": 250.7,
+    "since": "2016-12-28",
+    "until": "2026-12-15",
+    "m3_trades": 30.7,
+    "m3_net": 8309,
+    "m3_worst": -14363,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZL_90m",
+   "name": "ZL 90m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 90,
+   "pine": [
+    "ZL_90m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_90m_donchian_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_90m_donchian_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 90,
+      "strategy": "donchian",
+      "band": "400-800",
+      "entry": {
+       "n": 10,
+       "ema": 20,
+       "adxMax": 30,
+       "sess": 1,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 0.6,
+       "smode": 0.0,
+       "tp1R": 3.0,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 0.0,
+       "trA": 0.75,
+       "trStart": 0.5,
+       "hold": 4320.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 3.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 550,
+      "net": 104697,
+      "dd": 6373,
+      "nd": 16.43,
+      "win": 48.9,
+      "pf": 1.52,
+      "avg": 190.4,
+      "since": "2017-01-20",
+      "until": "2026-12-15",
+      "m3_trades": 5.0,
+      "m3_net": 970,
+      "m3_worst": -4926,
+      "m3_up": 62
+     }
+    },
+    {
+     "id": "ZL_90m_squeeze_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_90m_squeeze_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 90,
+      "strategy": "squeeze",
+      "band": "400-800",
+      "entry": {
+       "kk": 2.0,
+       "mb": 6,
+       "bk": 0.5,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 1.0,
+       "tp1R": 1.5,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 0.5,
+       "trA": 2.0,
+       "trStart": 0.5,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 584,
+      "net": 86506,
+      "dd": 7544,
+      "nd": 11.47,
+      "win": 39.0,
+      "pf": 1.52,
+      "avg": 148.1,
+      "since": "2016-12-29",
+      "until": "2026-12-10",
+      "m3_trades": 5.0,
+      "m3_net": 966,
+      "m3_worst": -4980,
+      "m3_up": 57
+     }
+    },
+    {
+     "id": "ZL_90m_stoch_400-800",
+     "tag": "S3",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_90m_stoch_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 90,
+      "strategy": "stoch",
+      "band": "400-800",
+      "entry": {
+       "n": 5,
+       "sm": 2,
+       "os": 30,
+       "adxMax": 100,
+       "sess": 2,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 0.0,
+       "tp1R": 4.0,
+       "frac": 0.5,
+       "tp2R": 3.0,
+       "beR": 2.0,
+       "trA": 5.0,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 3.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 401,
+      "net": 216780,
+      "dd": 18198,
+      "nd": 11.91,
+      "win": 36.4,
+      "pf": 1.55,
+      "avg": 540.6,
+      "since": "2016-12-27",
+      "until": "2026-12-03",
+      "m3_trades": 3.2,
+      "m3_net": 2048,
+      "m3_worst": -8376,
+      "m3_up": 51
+     }
+    },
+    {
+     "id": "ZL_90m_wopen_800+",
+     "tag": "S4",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_90m_wopen_800+",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 90,
+      "strategy": "wopen",
+      "band": "800+",
+      "entry": {
+       "N": 20,
+       "V": 3,
+       "ref": 0,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 4,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 0.0,
+       "tp1R": 1.5,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 2.0,
+       "trA": 3.0,
+       "trStart": 1.0,
+       "hold": 2880.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 2.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 812,
+      "net": 103377,
+      "dd": 6762,
+      "nd": 15.29,
+      "win": 43.8,
+      "pf": 1.36,
+      "avg": 127.3,
+      "since": "2017-07-20",
+      "until": "2026-12-11",
+      "m3_trades": 7.6,
+      "m3_net": 806,
+      "m3_worst": -3185,
+      "m3_up": 61
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2347,
+    "net": 511359,
+    "dd": 26090,
+    "nd": 19.6,
+    "win": 42.6,
+    "pf": 1.49,
+    "avg": 217.9,
+    "since": "2016-12-27",
+    "until": "2026-12-15",
+    "m3_trades": 20.7,
+    "m3_net": 4653,
+    "m3_worst": -13126,
+    "m3_up": 68
+   }
+  },
+  {
+   "id": "ZL_180m",
+   "name": "ZL 180m combined",
+   "inst": "ZL",
+   "family": "Soybean oil",
+   "tf": 180,
+   "pine": [
+    "ZL_180m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZL_180m_emax_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_180m_emax_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 180,
+      "strategy": "emax",
+      "band": "400-800",
+      "entry": {
+       "fast": 9,
+       "slow": 20,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 1
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 2.0,
+       "smode": 0.0,
+       "tp1R": 1.0,
+       "frac": 1.0,
+       "tp2R": 0.0,
+       "beR": 2.0,
+       "trA": 8.0,
+       "trStart": 2.0,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 0.0,
+       "rec": 0.0,
+       "qcap": 3.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 466,
+      "net": 88392,
+      "dd": 5118,
+      "nd": 17.27,
+      "win": 57.3,
+      "pf": 1.61,
+      "avg": 189.7,
+      "since": "2017-01-04",
+      "until": "2026-12-14",
+      "m3_trades": 4.0,
+      "m3_net": 604,
+      "m3_worst": -3876,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "ZL_180m_stoch_400-800",
+     "tag": "S2",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZL_180m_stoch_400-800",
+      "engine": "grains",
+      "instrument": "ZL",
+      "timeframe": 180,
+      "strategy": "stoch",
+      "band": "400-800",
+      "entry": {
+       "n": 9,
+       "sm": 5,
+       "os": 30,
+       "adxMax": 100,
+       "sess": 2,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 2.0,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 2.0,
+       "trA": 0.0,
+       "trStart": 0.5,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 1.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 299,
+      "net": 70524,
+      "dd": 6444,
+      "nd": 10.94,
+      "win": 44.1,
+      "pf": 1.62,
+      "avg": 235.9,
+      "since": "2017-01-24",
+      "until": "2026-12-10",
+      "m3_trades": 2.5,
+      "m3_net": 688,
+      "m3_worst": -2832,
+      "m3_up": 60
+     }
+    }
+   ],
+   "ref": {
+    "trades": 765,
+    "net": 158916,
+    "dd": 7632,
+    "nd": 20.82,
+    "win": 52.2,
+    "pf": 1.61,
+    "avg": 207.7,
+    "since": "2017-01-04",
+    "until": "2026-12-14",
+    "m3_trades": 6.5,
+    "m3_net": 1291,
+    "m3_worst": -4164,
+    "m3_up": 70
+   }
+  },
+  {
+   "id": "ZM_5m",
+   "name": "ZM 5m combined",
+   "inst": "ZM",
+   "family": "Soybean meal",
+   "tf": 5,
+   "pine": [
+    "ZM_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZM_5m_pdhl_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZM_5m_pdhl_400-800",
+      "engine": "grains",
+      "instrument": "ZM",
+      "timeframe": 5,
+      "strategy": "pdhl",
+      "band": "400-800",
+      "entry": {
+       "mode": 0,
+       "buf": 0.05,
+       "sess": 0,
+       "rsiF": 1,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 1.0,
+       "tp1R": 1.0,
+       "frac": 0.5,
+       "tp2R": 2.0,
+       "beR": 2.0,
+       "trA": 0.25,
+       "trStart": 0.5,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 0.0,
+       "lockBE": 1.0,
+       "vmode": 2.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 617,
+      "net": 71150,
+      "dd": 7070,
+      "nd": 10.06,
+      "win": 67.6,
+      "pf": 1.39,
+      "avg": 115.3,
+      "since": "2017-01-12",
+      "until": "2026-12-16",
+      "m3_trades": 5.3,
+      "m3_net": 78,
+      "m3_worst": -3929,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 617,
+    "net": 71150,
+    "dd": 7070,
+    "nd": 10.06,
+    "win": 67.6,
+    "pf": 1.39,
+    "avg": 115.3,
+    "since": "2017-01-12",
+    "until": "2026-12-16",
+    "m3_trades": 5.3,
+    "m3_net": 78,
+    "m3_worst": -3929,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "ZM_20m",
+   "name": "ZM 20m combined",
+   "inst": "ZM",
+   "family": "Soybean meal",
+   "tf": 20,
+   "pine": [
+    "ZM_20m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZM_20m_donchian_20-400",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZM_20m_donchian_20-400",
+      "engine": "grains",
+      "instrument": "ZM",
+      "timeframe": 20,
+      "strategy": "donchian",
+      "band": "20-400",
+      "entry": {
+       "n": 60,
+       "ema": 0,
+       "adxMax": 25,
+       "sess": 1,
+       "rsiF": 1,
+       "ivr": 4,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 0.0,
+       "slA": 8.0,
+       "smode": 0.0,
+       "tp1R": 0.5,
+       "frac": 1.0,
+       "tp2R": 2.0,
+       "beR": 0.0,
+       "trA": 0.0,
+       "trStart": 0.5,
+       "hold": 7200.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 1.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 5,
+     "ref": {
+      "trades": 330,
+      "net": 49290,
+      "dd": 4310,
+      "nd": 11.44,
+      "win": 71.8,
+      "pf": 1.55,
+      "avg": 149.4,
+      "since": "2017-08-22",
+      "until": "2026-12-03",
+      "m3_trades": 3.4,
+      "m3_net": 346,
+      "m3_worst": -2180,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 330,
+    "net": 49290,
+    "dd": 4310,
+    "nd": 11.44,
+    "win": 71.8,
+    "pf": 1.55,
+    "avg": 149.4,
+    "since": "2017-08-22",
+    "until": "2026-12-03",
+    "m3_trades": 3.4,
+    "m3_net": 346,
+    "m3_worst": -2180,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "ZM_240m",
+   "name": "ZM 240m combined",
+   "inst": "ZM",
+   "family": "Soybean meal",
+   "tf": 240,
+   "pine": [
+    "ZM_240m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "ZM_240m_ibnr_400-800",
+     "tag": "S1",
+     "engine": "grains",
+     "direction": "both",
+     "y": {
+      "name": "ZM_240m_ibnr_400-800",
+      "engine": "grains",
+      "instrument": "ZM",
+      "timeframe": 240,
+      "strategy": "ibnr",
+      "band": "400-800",
+      "entry": {
+       "kind": 4,
+       "W": 2,
+       "buf": 0.25,
+       "sess": 0,
+       "rsiF": 3,
+       "ivr": 0,
+       "wb": 0
+      },
+      "exit": {
+       "unit": 1.0,
+       "slA": 1.5,
+       "smode": 0.0,
+       "tp1R": 1.5,
+       "frac": 0.5,
+       "tp2R": 5.0,
+       "beR": 0.0,
+       "trA": 1.0,
+       "trStart": 2.0,
+       "hold": 10080.0,
+       "eod": 0.0,
+       "flip": 1.0,
+       "lockBE": 0.0,
+       "vmode": 3.0,
+       "rec": 0.0,
+       "qcap": 1.0,
+       "min_ticks": 0.0
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 492,
+      "net": 126101,
+      "dd": 9420,
+      "nd": 13.39,
+      "win": 54.7,
+      "pf": 1.56,
+      "avg": 256.3,
+      "since": "2017-01-10",
+      "until": "2026-12-16",
+      "m3_trades": 4.1,
+      "m3_net": 898,
+      "m3_worst": -5761,
+      "m3_up": 70
+     }
+    }
+   ],
+   "ref": {
+    "trades": 492,
+    "net": 126101,
+    "dd": 9420,
+    "nd": 13.39,
+    "win": 54.7,
+    "pf": 1.56,
+    "avg": 256.3,
+    "since": "2017-01-10",
+    "until": "2026-12-16",
+    "m3_trades": 4.1,
+    "m3_net": 898,
+    "m3_worst": -5761,
+    "m3_up": 70
+   }
+  },
+  {
+   "id": "KC_1m",
+   "name": "KC 1m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 1,
+   "pine": [
+    "KC_bk_pivot_R1_day_session_a"
+   ],
+   "subs": [
+    {
+     "id": "KC_bk_pivot_R1-S1_(day_session)_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "KC_bk_pivot_R1-S1_(day_session)_a",
+      "instrument": "KC",
+      "engine": "grain_breakout/bk.py",
+      "rule": "pivot R1/S1 (day session)",
+      "filter": "weekly open bias with",
+      "side": "long",
+      "stop": "0.5 day ATR",
+      "target": "trail",
+      "hold_days": 1,
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      }
+     },
+     "qcap": 0,
+     "max_day": 3,
+     "ref": {
+      "trades": 533,
+      "net": 79495,
+      "dd": 6789,
+      "nd": 11.71,
+      "win": 43.5,
+      "pf": 1.45,
+      "avg": 149.1,
+      "since": "2020-01-21",
+      "until": "2026-12-15",
+      "m3_trades": 6.7,
+      "m3_net": 1012,
+      "m3_worst": -3189,
+      "m3_up": 54
+     }
+    }
+   ],
+   "ref": {
+    "trades": 533,
+    "net": 79495,
+    "dd": 6789,
+    "nd": 11.71,
+    "win": 43.5,
+    "pf": 1.45,
+    "avg": 149.1,
+    "since": "2020-01-21",
+    "until": "2026-12-15",
+    "m3_trades": 6.7,
+    "m3_net": 1012,
+    "m3_worst": -3189,
+    "m3_up": 54
+   }
+  },
+  {
+   "id": "KC_3m",
+   "name": "KC 3m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 3,
+   "pine": [
+    "KC_3m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "KC_3m_flag_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_3m_flag_a",
+      "instrument": "KC",
+      "timeframe": 3,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "min_risk_atr": 1.5,
+       "fast_slope_atr": 0.1,
+       "pole_min_bars": 8,
+       "adx_max": 25,
+       "flag_slope_atr": 0.3,
+       "pole_atr": 2.0,
+       "atr_reg_bars": "auto",
+       "atr_reg_max": 1.0
+      },
+      "exit": {
+       "sl_atr": 12.0,
+       "cap_pct": 5.0,
+       "tp1": 1.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 2.25,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 3,
+     "ref": {
+      "trades": 211,
+      "net": 109988,
+      "dd": 7069,
+      "nd": 15.56,
+      "win": 54.5,
+      "pf": 1.76,
+      "avg": 521.3,
+      "since": "2019-03-22",
+      "until": "2026-12-09",
+      "m3_trades": 2.0,
+      "m3_net": 1718,
+      "m3_worst": -6131,
+      "m3_up": 55
+     }
+    },
+    {
+     "id": "KC_3m_multitouch_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "KC_3m_multitouch_a",
+      "instrument": "KC",
+      "timeframe": 3,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "touch_atr": 0.17,
+       "slope_max_atr": 2.0,
+       "trend_tf": 51,
+       "trend_ema": 60,
+       "trend_slope": 1,
+       "side": 1,
+       "prominence_atr": 1.2,
+       "break_atr": 0.25,
+       "min_risk_atr": 2.1168
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 1.5,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 3.99,
+       "min_stop_ticks": 8,
+       "max_hold_min": 2160
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 5,
+     "ref": {
+      "trades": 236,
+      "net": 165731,
+      "dd": 12112,
+      "nd": 13.68,
+      "win": 30.9,
+      "pf": 1.81,
+      "avg": 702.3,
+      "since": "2019-01-03",
+      "until": "2026-12-17",
+      "m3_trades": 3.1,
+      "m3_net": 2344,
+      "m3_worst": -7331,
+      "m3_up": 67
+     }
+    }
+   ],
+   "ref": {
+    "trades": 447,
+    "net": 275719,
+    "dd": 14869,
+    "nd": 18.54,
+    "win": 42.1,
+    "pf": 1.79,
+    "avg": 616.8,
+    "since": "2019-01-03",
+    "until": "2026-12-17",
+    "m3_trades": 5.1,
+    "m3_net": 4061,
+    "m3_worst": -6375,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "KC_5m",
+   "name": "KC 5m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 5,
+   "pine": [
+    "KC_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "KC_5m_ema_cross_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_ema_cross_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "ema_cross",
+      "fills": "realistic",
+      "pattern_settings": {
+       "fast": 20,
+       "slow": 50,
+       "hours": "all",
+       "xf_tvol": 1.5,
+       "xf_rvol": 2.0
+      },
+      "exit": {
+       "sl_atr": 1.5,
+       "cap_pct": 1.125,
+       "tp1": 6.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 6,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 7,
+     "ref": {
+      "trades": 410,
+      "net": 230756,
+      "dd": 20288,
+      "nd": 11.37,
+      "win": 24.6,
+      "pf": 1.62,
+      "avg": 562.8,
+      "since": "2019-01-16",
+      "until": "2026-12-17",
+      "m3_trades": 5.1,
+      "m3_net": 2517,
+      "m3_worst": -6994,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "KC_5m_flag_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_flag_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "max_retrace": 0.595,
+       "trade_hours": "09:30-16:00",
+       "pole_bars": 24,
+       "pole_min_bars": 3
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 1.0,
+       "tp1": 7.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 4.5,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 5,
+     "ref": {
+      "trades": 854,
+      "net": 259706,
+      "dd": 19875,
+      "nd": 13.07,
+      "win": 29.2,
+      "pf": 1.39,
+      "avg": 304.1,
+      "since": "2018-12-26",
+      "until": "2026-12-17",
+      "m3_trades": 9.4,
+      "m3_net": 4596,
+      "m3_worst": -9956,
+      "m3_up": 62
+     }
+    },
+    {
+     "id": "KC_5m_inside_brk_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_inside_brk_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "inside_brk",
+      "fills": "realistic",
+      "pattern_settings": {
+       "nr": 0,
+       "hours": "all",
+       "xf_vixr_min": 20,
+       "xf_vixr_max": 80,
+       "xf_hvr_max": 80,
+       "xf_vix_max": 25
+      },
+      "exit": {
+       "sl_atr": 3.3,
+       "cap_pct": 1.125,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 3,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 13,
+     "ref": {
+      "trades": 766,
+      "net": 259238,
+      "dd": 21094,
+      "nd": 12.29,
+      "win": 30.9,
+      "pf": 1.44,
+      "avg": 338.4,
+      "since": "2019-04-25",
+      "until": "2026-12-11",
+      "m3_trades": 9.9,
+      "m3_net": 3897,
+      "m3_worst": -11475,
+      "m3_up": 74
+     }
+    },
+    {
+     "id": "KC_5m_trendline_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_trendline_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "max_age": 29,
+       "min_span": 20,
+       "pv_left": 10,
+       "pv_right": 4,
+       "max_span": 104,
+       "min_risk_atr": 2.1
+      },
+      "exit": {
+       "sl_atr": 4.0,
+       "cap_pct": 1.0,
+       "tp1": 4.5,
+       "frac": 1.0,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.99,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 7,
+     "ref": {
+      "trades": 1118,
+      "net": 329531,
+      "dd": 27506,
+      "nd": 11.98,
+      "win": 25.4,
+      "pf": 1.35,
+      "avg": 294.8,
+      "since": "2018-12-27",
+      "until": "2026-12-17",
+      "m3_trades": 13.1,
+      "m3_net": 3657,
+      "m3_worst": -12788,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "KC_5m_trendline_b",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_trendline_b",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "break_atr": 0.168,
+       "max_span": 144,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 0,
+       "htf_adx_max": 20,
+       "max_age": 25,
+       "pv_left": 3,
+       "min_risk_atr": 1.2
+      },
+      "exit": {
+       "sl_atr": 4.0,
+       "cap_pct": 1.125,
+       "tp1": 5.5,
+       "frac": 0.75,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 2160
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 9,
+     "ref": {
+      "trades": 597,
+      "net": 249375,
+      "dd": 18094,
+      "nd": 13.78,
+      "win": 27.1,
+      "pf": 1.52,
+      "avg": 417.7,
+      "since": "2018-12-31",
+      "until": "2026-12-17",
+      "m3_trades": 6.5,
+      "m3_net": 3665,
+      "m3_worst": -5981,
+      "m3_up": 65
+     }
+    },
+    {
+     "id": "KC_5m_zoneline_bounce_a",
+     "tag": "S6",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_5m_zoneline_bounce_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "zoneline_bounce",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "entry_mode": "bounce",
+       "bounce_need_trend": false,
+       "slope_max_atr": 0.255,
+       "min_risk_atr": 0.6,
+       "approach_max_atr": 1.275,
+       "min_gap_bars": 4,
+       "risk_max_atr": 2.0
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 1.0,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 8640
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 631,
+      "net": 221850,
+      "dd": 19462,
+      "nd": 11.4,
+      "win": 24.1,
+      "pf": 1.41,
+      "avg": 351.6,
+      "since": "2019-01-04",
+      "until": "2026-12-17",
+      "m3_trades": 8.2,
+      "m3_net": 3249,
+      "m3_worst": -9431,
+      "m3_up": 59
+     }
+    },
+    {
+     "id": "KC_5m_zoneline_retest_a",
+     "tag": "S7",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "KC_5m_zoneline_retest_a",
+      "instrument": "KC",
+      "timeframe": 5,
+      "pattern": "zoneline_retest",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "entry_mode": "retest",
+       "break_need_lh": false,
+       "min_touches": 2,
+       "side": 1,
+       "slope_max_atr": 0.2167,
+       "risk_max_atr": 3.0
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 5.0,
+       "tp1": 6.0,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 7.0579,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 519,
+      "net": 228938,
+      "dd": 17756,
+      "nd": 12.89,
+      "win": 22.2,
+      "pf": 1.51,
+      "avg": 441.1,
+      "since": "2018-12-28",
+      "until": "2026-12-17",
+      "m3_trades": 7.2,
+      "m3_net": 4552,
+      "m3_worst": -12975,
+      "m3_up": 68
+     }
+    }
+   ],
+   "ref": {
+    "trades": 4895,
+    "net": 1779394,
+    "dd": 54712,
+    "nd": 32.52,
+    "win": 26.6,
+    "pf": 1.44,
+    "avg": 363.5,
+    "since": "2018-12-26",
+    "until": "2026-12-17",
+    "m3_trades": 59.3,
+    "m3_net": 26133,
+    "m3_worst": -24750,
+    "m3_up": 78
+   }
+  },
+  {
+   "id": "KC_10m",
+   "name": "KC 10m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 10,
+   "pine": [
+    "KC_10m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "KC_10m_multitouch_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_10m_multitouch_a",
+      "instrument": "KC",
+      "timeframe": 10,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "pivot_bars": 4,
+       "xf_vix_min": 15,
+       "xf_vix_max": 20,
+       "prominence_atr": 0.5,
+       "st_tf": 60,
+       "st_atr": 10,
+       "st_mult": 3.0,
+       "min_gap_bars": 5
+      },
+      "exit": {
+       "sl_atr": 1.995,
+       "cap_pct": 0.525,
+       "tp1": 1.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 6.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 7,
+     "ref": {
+      "trades": 297,
+      "net": 90881,
+      "dd": 9262,
+      "nd": 9.81,
+      "win": 51.5,
+      "pf": 1.56,
+      "avg": 306.0,
+      "since": "2021-05-10",
+      "until": "2026-12-04",
+      "m3_trades": 5.5,
+      "m3_net": 1829,
+      "m3_worst": -4969,
+      "m3_up": 62
+     }
+    }
+   ],
+   "ref": {
+    "trades": 297,
+    "net": 90881,
+    "dd": 9262,
+    "nd": 9.81,
+    "win": 51.5,
+    "pf": 1.56,
+    "avg": 306.0,
+    "since": "2021-05-10",
+    "until": "2026-12-04",
+    "m3_trades": 5.5,
+    "m3_net": 1829,
+    "m3_worst": -4969,
+    "m3_up": 62
+   }
+  },
+  {
+   "id": "KC_15m",
+   "name": "KC 15m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 15,
+   "pine": [
+    "KC_15m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "KC_15m_orb_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_15m_orb_a",
+      "instrument": "KC",
+      "timeframe": 15,
+      "pattern": "orb",
+      "fills": "realistic",
+      "pattern_settings": {
+       "or_min": 60,
+       "end": "14:15",
+       "first_only": true,
+       "xf_vix_max": 20,
+       "xf_hvr_max": 80
+      },
+      "exit": {
+       "sl_atr": 3.0,
+       "cap_pct": 1.875,
+       "tp1": 3.0,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.99,
+       "min_stop_ticks": 16,
+       "max_hold_min": 17280
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 3,
+     "ref": {
+      "trades": 414,
+      "net": 188494,
+      "dd": 14606,
+      "nd": 12.91,
+      "win": 34.3,
+      "pf": 1.5,
+      "avg": 455.3,
+      "since": "2019-04-23",
+      "until": "2026-12-09",
+      "m3_trades": 5.9,
+      "m3_net": 3320,
+      "m3_worst": -6094,
+      "m3_up": 59
+     }
+    },
+    {
+     "id": "KC_15m_pullback_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_15m_pullback_a",
+      "instrument": "KC",
+      "timeframe": 15,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "pull_atr": 0.42,
+       "xf_vixr_max": 80,
+       "ema_fast": 10,
+       "xf_vix_max": 25,
+       "xf_hvr_max": 80,
+       "swing_bars": 10,
+       "min_risk_atr": 0.49
+      },
+      "exit": {
+       "sl_atr": 2.0,
+       "cap_pct": 15.0,
+       "tp1": 5.5,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 1.5,
+       "min_stop_ticks": 16,
+       "max_hold_min": 2880
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 7,
+     "ref": {
+      "trades": 661,
+      "net": 310556,
+      "dd": 19688,
+      "nd": 15.77,
+      "win": 25.4,
+      "pf": 1.54,
+      "avg": 469.8,
+      "since": "2019-04-23",
+      "until": "2026-12-11",
+      "m3_trades": 8.0,
+      "m3_net": 3580,
+      "m3_worst": -11269,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "KC_15m_pullback_b",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_15m_pullback_b",
+      "instrument": "KC",
+      "timeframe": 15,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "ema_fast": 20,
+       "vol_min": 1.5,
+       "st_tf": 240,
+       "st_atr": 10,
+       "st_mult": 3.0,
+       "min_risk_atr": 1.02,
+       "trade_hours": "08:00-12:00"
+      },
+      "exit": {
+       "sl_atr": 2.0,
+       "cap_pct": 0.75,
+       "tp1": 6.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 10.64,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 378,
+      "net": 194812,
+      "dd": 16950,
+      "nd": 11.49,
+      "win": 27.5,
+      "pf": 1.65,
+      "avg": 515.4,
+      "since": "2019-06-27",
+      "until": "2026-12-15",
+      "m3_trades": 4.7,
+      "m3_net": 2410,
+      "m3_worst": -5625,
+      "m3_up": 54
+     }
+    },
+    {
+     "id": "KC_15m_zoneline_retest_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_15m_zoneline_retest_a",
+      "instrument": "KC",
+      "timeframe": 15,
+      "pattern": "zoneline_retest",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "zoneline",
+       "entry_mode": "retest",
+       "xf_adx_max": 25,
+       "approach_max_atr": 2.1,
+       "break_need_lh": false,
+       "pivot_bars": 3,
+       "min_touches": 1,
+       "xf_vixr_min": 20
+      },
+      "exit": {
+       "sl_atr": 1.5,
+       "cap_pct": 0.7,
+       "tp1": 5.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 2880
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 7,
+     "ref": {
+      "trades": 274,
+      "net": 180675,
+      "dd": 12675,
+      "nd": 14.25,
+      "win": 26.6,
+      "pf": 1.87,
+      "avg": 659.4,
+      "since": "2019-12-04",
+      "until": "2026-12-15",
+      "m3_trades": 4.8,
+      "m3_net": 1584,
+      "m3_worst": -6862,
+      "m3_up": 60
+     }
+    }
+   ],
+   "ref": {
+    "trades": 1727,
+    "net": 874538,
+    "dd": 36975,
+    "nd": 23.65,
+    "win": 28.2,
+    "pf": 1.6,
+    "avg": 506.4,
+    "since": "2019-04-23",
+    "until": "2026-12-15",
+    "m3_trades": 23.2,
+    "m3_net": 10895,
+    "m3_worst": -18169,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "KC_30m",
+   "name": "KC 30m combined",
+   "inst": "KC",
+   "family": "Coffee",
+   "tf": 30,
+   "pine": [
+    "KC_30m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "KC_30m_multitouch_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "KC_30m_multitouch_a",
+      "instrument": "KC",
+      "timeframe": 30,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "pivot_bars": 2,
+       "xf_vixr_max": 80,
+       "touch_atr": 0.714,
+       "xf_vix_min": 15,
+       "xf_vix_max": 20
+      },
+      "exit": {
+       "sl_atr": 0.6266,
+       "cap_pct": 2.5314,
+       "tp1": 3.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 15.96,
+       "min_stop_ticks": 4,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 11,
+     "ref": {
+      "trades": 500,
+      "net": 359419,
+      "dd": 26512,
+      "nd": 13.56,
+      "win": 28.6,
+      "pf": 1.87,
+      "avg": 718.8,
+      "since": "2019-01-10",
+      "until": "2026-12-07",
+      "m3_trades": 7.1,
+      "m3_net": 3378,
+      "m3_worst": -9844,
+      "m3_up": 53
+     }
+    }
+   ],
+   "ref": {
+    "trades": 500,
+    "net": 359419,
+    "dd": 26512,
+    "nd": 13.56,
+    "win": 28.6,
+    "pf": 1.87,
+    "avg": 718.8,
+    "since": "2019-01-10",
+    "until": "2026-12-07",
+    "m3_trades": 7.1,
+    "m3_net": 3378,
+    "m3_worst": -9844,
+    "m3_up": 53
+   }
+  },
+  {
+   "id": "CC_3m",
+   "name": "CC 3m combined",
+   "inst": "CC",
+   "family": "Cocoa",
+   "tf": 3,
+   "pine": [
+    "CC_3m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "CC_3m_pullback_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_3m_pullback_a",
+      "instrument": "CC",
+      "timeframe": 3,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "ema_fast": 10,
+       "new_high_bars": 20,
+       "ema_slope_bars": 5,
+       "htf_adx_tf": 60,
+       "htf_adx_min": 20,
+       "retr_min": 0.252,
+       "push_atr": 0.84,
+       "min_risk_atr": 0.595
+      },
+      "exit": {
+       "sl_atr": 21.0145,
+       "cap_pct": 1.5,
+       "tp1": 4.5,
+       "frac": 1.0,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 13,
+     "ref": {
+      "trades": 1011,
+      "net": 202210,
+      "dd": 17050,
+      "nd": 11.86,
+      "win": 35.2,
+      "pf": 1.27,
+      "avg": 200.0,
+      "since": "2018-12-31",
+      "until": "2026-12-17",
+      "m3_trades": 15.5,
+      "m3_net": 4182,
+      "m3_worst": -10960,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "CC_3m_trendline_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_3m_trendline_a",
+      "instrument": "CC",
+      "timeframe": 3,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "max_span": 30,
+       "max_age": 35,
+       "break_atr": 0.1
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 2.1094,
+       "tp1": 7.5,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 10.64,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 9,
+     "ref": {
+      "trades": 1110,
+      "net": 420590,
+      "dd": 31530,
+      "nd": 13.34,
+      "win": 32.3,
+      "pf": 1.47,
+      "avg": 378.9,
+      "since": "2018-12-26",
+      "until": "2026-12-17",
+      "m3_trades": 13.4,
+      "m3_net": 7844,
+      "m3_worst": -11100,
+      "m3_up": 78
+     }
+    }
+   ],
+   "ref": {
+    "trades": 2121,
+    "net": 622800,
+    "dd": 29650,
+    "nd": 21.01,
+    "win": 33.7,
+    "pf": 1.38,
+    "avg": 293.6,
+    "since": "2018-12-26",
+    "until": "2026-12-17",
+    "m3_trades": 28.8,
+    "m3_net": 12027,
+    "m3_worst": -17810,
+    "m3_up": 78
+   }
+  },
+  {
+   "id": "CC_5m",
+   "name": "CC 5m combined",
+   "inst": "CC",
+   "family": "Cocoa",
+   "tf": 5,
+   "pine": [
+    "CC_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "CC_5m_triangle_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_5m_triangle_a",
+      "instrument": "CC",
+      "timeframe": 5,
+      "pattern": "triangle",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "triangle",
+       "tri_side": "breakout",
+       "tri_shapes": "both",
+       "tri_entry": "stop",
+       "xf_dadx_max": 25,
+       "tri_pivots": 3,
+       "max_high_slope": 0.0005,
+       "min_risk_atr": 0.7225,
+       "min_r2": 0.5,
+       "tri_lookback": 37,
+       "xf_vix_max": 25
+      },
+      "exit": {
+       "sl_atr": 4.0,
+       "cap_pct": 1.5,
+       "tp1": 2.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 16,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 15,
+     "max_day": 5,
+     "ref": {
+      "trades": 250,
+      "net": 112860,
+      "dd": 7850,
+      "nd": 14.38,
+      "win": 42.4,
+      "pf": 1.7,
+      "avg": 451.4,
+      "since": "2019-01-09",
+      "until": "2026-12-17",
+      "m3_trades": 2.4,
+      "m3_net": 1520,
+      "m3_worst": -3590,
+      "m3_up": 72
+     }
+    }
+   ],
+   "ref": {
+    "trades": 250,
+    "net": 112860,
+    "dd": 7850,
+    "nd": 14.38,
+    "win": 42.4,
+    "pf": 1.7,
+    "avg": 451.4,
+    "since": "2019-01-09",
+    "until": "2026-12-17",
+    "m3_trades": 2.4,
+    "m3_net": 1520,
+    "m3_worst": -3590,
+    "m3_up": 72
+   }
+  },
+  {
+   "id": "CC_10m",
+   "name": "CC 10m combined",
+   "inst": "CC",
+   "family": "Cocoa",
+   "tf": 10,
+   "pine": [
+    "CC_10m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "CC_10m_fade_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_10m_fade_a",
+      "instrument": "CC",
+      "timeframe": 10,
+      "pattern": "fade",
+      "fills": "realistic",
+      "pattern_settings": {
+       "k_atr": 2.0,
+       "close_pct": 0.15,
+       "hours": "18:00-09:30",
+       "xf_vix_max": 20,
+       "xf_vixr_min": 20
+      },
+      "exit": {
+       "sl_atr": 4.776,
+       "cap_pct": 0.75,
+       "tp1": 3.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 7.98,
+       "min_stop_ticks": 4,
+       "max_hold_min": 2160
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 7,
+     "ref": {
+      "trades": 453,
+      "net": 150800,
+      "dd": 15440,
+      "nd": 9.77,
+      "win": 28.7,
+      "pf": 1.44,
+      "avg": 332.9,
+      "since": "2019-01-10",
+      "until": "2026-12-07",
+      "m3_trades": 8.2,
+      "m3_net": 3682,
+      "m3_worst": -9070,
+      "m3_up": 77
+     }
+    },
+    {
+     "id": "CC_10m_inside_brk_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_10m_inside_brk_a",
+      "instrument": "CC",
+      "timeframe": 10,
+      "pattern": "inside_brk",
+      "fills": "realistic",
+      "pattern_settings": {
+       "nr": 0,
+       "hours": "18:00-09:30"
+      },
+      "exit": {
+       "sl_atr": 1.0125,
+       "cap_pct": 1.2656,
+       "tp1": 2.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 3.529,
+       "min_stop_ticks": 24,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 13,
+     "ref": {
+      "trades": 1379,
+      "net": 306840,
+      "dd": 30340,
+      "nd": 10.11,
+      "win": 34.4,
+      "pf": 1.32,
+      "avg": 222.5,
+      "since": "2024-02-06",
+      "until": "2026-12-17",
+      "m3_trades": 38.3,
+      "m3_net": 8523,
+      "m3_worst": -13160,
+      "m3_up": 80
+     }
+    },
+    {
+     "id": "CC_10m_multitouch_a",
+     "tag": "S3",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_10m_multitouch_a",
+      "instrument": "CC",
+      "timeframe": 10,
+      "pattern": "multitouch",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "multitouch",
+       "prominence_atr": 0.595,
+       "slope_max_atr": 0.3,
+       "pivot_bars": 3,
+       "min_risk_atr": 0.833
+      },
+      "exit": {
+       "sl_atr": 10.773,
+       "cap_pct": 0.7,
+       "tp1": 6.0,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 42.56,
+       "min_stop_ticks": 6,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 12,
+     "max_day": 9,
+     "ref": {
+      "trades": 813,
+      "net": 351360,
+      "dd": 29550,
+      "nd": 11.89,
+      "win": 20.4,
+      "pf": 1.48,
+      "avg": 432.2,
+      "since": "2018-12-28",
+      "until": "2026-12-17",
+      "m3_trades": 11.7,
+      "m3_net": 7720,
+      "m3_worst": -20140,
+      "m3_up": 73
+     }
+    },
+    {
+     "id": "CC_10m_pullback_a",
+     "tag": "S4",
+     "engine": "kit",
+     "direction": "long",
+     "y": {
+      "name": "CC_10m_pullback_a",
+      "instrument": "CC",
+      "timeframe": 10,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "side": 1,
+       "ema_fast": 36,
+       "vol_min": 1.0,
+       "min_risk_atr": 1.8,
+       "swing_bars": 24,
+       "push_atr": 2.4
+      },
+      "exit": {
+       "sl_atr": 11.7318,
+       "cap_pct": 1.5,
+       "tp1": 3.5,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 10.64,
+       "min_stop_ticks": 3,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 310,
+      "net": 126190,
+      "dd": 7800,
+      "nd": 16.18,
+      "win": 44.2,
+      "pf": 1.67,
+      "avg": 407.1,
+      "since": "2019-01-17",
+      "until": "2026-12-08",
+      "m3_trades": 3.3,
+      "m3_net": 2230,
+      "m3_worst": -4630,
+      "m3_up": 64
+     }
+    },
+    {
+     "id": "CC_10m_pullback_b",
+     "tag": "S5",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_10m_pullback_b",
+      "instrument": "CC",
+      "timeframe": 10,
+      "pattern": "pullback",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "pullback",
+       "swing_bars": 41,
+       "min_pull_bars": 3,
+       "xf_tvol": 1.2,
+       "touch_atr": 0.35,
+       "xf_hvr_max": 80,
+       "pull_atr": 1.19,
+       "push_atr": 0.35
+      },
+      "exit": {
+       "sl_atr": 13.3,
+       "cap_pct": 1.5,
+       "tp1": 4.5,
+       "frac": 0.33,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 0.0,
+       "min_stop_ticks": 8,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 6,
+     "max_day": 5,
+     "ref": {
+      "trades": 390,
+      "net": 135370,
+      "dd": 11200,
+      "nd": 12.09,
+      "win": 42.1,
+      "pf": 1.57,
+      "avg": 347.1,
+      "since": "2019-04-23",
+      "until": "2026-12-15",
+      "m3_trades": 4.6,
+      "m3_net": 3107,
+      "m3_worst": -4390,
+      "m3_up": 67
+     }
+    }
+   ],
+   "ref": {
+    "trades": 3345,
+    "net": 1070560,
+    "dd": 38040,
+    "nd": 28.14,
+    "win": 32.0,
+    "pf": 1.44,
+    "avg": 320.0,
+    "since": "2018-12-28",
+    "until": "2026-12-17",
+    "m3_trades": 66.1,
+    "m3_net": 25239,
+    "m3_worst": -26350,
+    "m3_up": 84
+   }
+  },
+  {
+   "id": "CC_15m",
+   "name": "CC 15m combined",
+   "inst": "CC",
+   "family": "Cocoa",
+   "tf": 15,
+   "pine": [
+    "CC_15m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "CC_15m_fade_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_15m_fade_a",
+      "instrument": "CC",
+      "timeframe": 15,
+      "pattern": "fade",
+      "fills": "realistic",
+      "pattern_settings": {
+       "k_atr": 2.0,
+       "close_pct": 0.25,
+       "hours": "18:00-09:30",
+       "xf_rvol": 1.2,
+       "xf_tvol": 1.2,
+       "xf_vix_min": 15,
+       "xf_vix_max": 30
+      },
+      "exit": {
+       "sl_atr": 1.8,
+       "cap_pct": 8.4375,
+       "tp1": 6.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 5.985,
+       "min_stop_ticks": 9,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 15,
+     "max_day": 5,
+     "ref": {
+      "trades": 376,
+      "net": 248300,
+      "dd": 19160,
+      "nd": 12.96,
+      "win": 31.9,
+      "pf": 1.86,
+      "avg": 660.4,
+      "since": "2019-01-10",
+      "until": "2026-12-17",
+      "m3_trades": 4.2,
+      "m3_net": 3540,
+      "m3_worst": -6960,
+      "m3_up": 70
+     }
+    },
+    {
+     "id": "CC_15m_trendline_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_15m_trendline_a",
+      "instrument": "CC",
+      "timeframe": 15,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "min_span": 10,
+       "st_tf": 42,
+       "st_atr": 10,
+       "st_mult": 3.6,
+       "xf_vix_max": 25,
+       "max_span": 30,
+       "min_risk_atr": 1.0,
+       "max_age": 84
+      },
+      "exit": {
+       "sl_atr": 1.5,
+       "cap_pct": 1.875,
+       "tp1": 9.5,
+       "frac": 0.33,
+       "lock": 1.0,
+       "trail": "atr",
+       "trail_v": 5.32,
+       "min_stop_ticks": 8,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 15,
+     "max_day": 5,
+     "ref": {
+      "trades": 436,
+      "net": 289430,
+      "dd": 24370,
+      "nd": 11.88,
+      "win": 24.8,
+      "pf": 1.76,
+      "avg": 663.8,
+      "since": "2019-01-03",
+      "until": "2026-12-14",
+      "m3_trades": 6.1,
+      "m3_net": 4335,
+      "m3_worst": -13050,
+      "m3_up": 67
+     }
+    }
+   ],
+   "ref": {
+    "trades": 812,
+    "net": 537730,
+    "dd": 22200,
+    "nd": 24.22,
+    "win": 28.1,
+    "pf": 1.8,
+    "avg": 662.2,
+    "since": "2019-01-03",
+    "until": "2026-12-17",
+    "m3_trades": 10.2,
+    "m3_net": 7874,
+    "m3_worst": -11340,
+    "m3_up": 76
+   }
+  },
+  {
+   "id": "CC_30m",
+   "name": "CC 30m combined",
+   "inst": "CC",
+   "family": "Cocoa",
+   "tf": 30,
+   "pine": [
+    "CC_30m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "CC_30m_pdhl_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "CC_30m_pdhl_a",
+      "instrument": "CC",
+      "timeframe": 30,
+      "pattern": "pdhl",
+      "fills": "realistic",
+      "pattern_settings": {
+       "days": 2,
+       "hours": "all",
+       "xf_vix_max": 25,
+       "xf_vixr_max": 80
+      },
+      "exit": {
+       "sl_atr": 10.0,
+       "cap_pct": 5.0,
+       "tp1": 2.5,
+       "frac": 0.5,
+       "lock": 0.0,
+       "trail": "atr",
+       "trail_v": 3.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 1440
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 3,
+     "max_day": 5,
+     "ref": {
+      "trades": 449,
+      "net": 237650,
+      "dd": 17400,
+      "nd": 13.66,
+      "win": 53.5,
+      "pf": 2.05,
+      "avg": 529.3,
+      "since": "2019-01-09",
+      "until": "2026-12-09",
+      "m3_trades": 5.1,
+      "m3_net": 6361,
+      "m3_worst": -9310,
+      "m3_up": 78
+     }
+    }
+   ],
+   "ref": {
+    "trades": 449,
+    "net": 237650,
+    "dd": 17400,
+    "nd": 13.66,
+    "win": 53.5,
+    "pf": 2.05,
+    "avg": 529.3,
+    "since": "2019-01-09",
+    "until": "2026-12-09",
+    "m3_trades": 5.1,
+    "m3_net": 6361,
+    "m3_worst": -9310,
+    "m3_up": 78
+   }
+  },
+  {
+   "id": "SB_5m",
+   "name": "SB 5m combined",
+   "inst": "SB",
+   "family": "Sugar",
+   "tf": 5,
+   "pine": [
+    "SB_5m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "SB_5m_flag_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "SB_5m_flag_a",
+      "instrument": "SB",
+      "timeframe": 5,
+      "pattern": "flag",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "flag",
+       "flag_min_bars": 2,
+       "xf_vix_max": 30,
+       "flag_max_bars": 8,
+       "pole_bars": 12,
+       "xf_vix_min": 15,
+       "pole_min_bars": 3,
+       "flag_max_pct": 0.3,
+       "max_retrace": 0.6
+      },
+      "exit": {
+       "sl_atr": 10.0,
+       "cap_pct": 2.8125,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 0.5,
+       "trail": "atr",
+       "trail_v": 1.6875,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 294,
+      "net": 113198,
+      "dd": 9968,
+      "nd": 11.36,
+      "win": 43.5,
+      "pf": 1.66,
+      "avg": 385.0,
+      "since": "2018-12-31",
+      "until": "2026-12-17",
+      "m3_trades": 2.9,
+      "m3_net": 1306,
+      "m3_worst": -5432,
+      "m3_up": 59
+     }
+    }
+   ],
+   "ref": {
+    "trades": 294,
+    "net": 113198,
+    "dd": 9968,
+    "nd": 11.36,
+    "win": 43.5,
+    "pf": 1.66,
+    "avg": 385.0,
+    "since": "2018-12-31",
+    "until": "2026-12-17",
+    "m3_trades": 2.9,
+    "m3_net": 1306,
+    "m3_worst": -5432,
+    "m3_up": 59
+   }
+  },
+  {
+   "id": "SB_10m",
+   "name": "SB 10m combined",
+   "inst": "SB",
+   "family": "Sugar",
+   "tf": 10,
+   "pine": [
+    "SB_10m_combined_strategy"
+   ],
+   "subs": [
+    {
+     "id": "SB_10m_ema_cross_a",
+     "tag": "S1",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "SB_10m_ema_cross_a",
+      "instrument": "SB",
+      "timeframe": 10,
+      "pattern": "ema_cross",
+      "fills": "realistic",
+      "pattern_settings": {
+       "fast": 9,
+       "slow": 21,
+       "hours": "all",
+       "xf_vixr_min": 20,
+       "xf_hvr_max": 80,
+       "xf_vix_min": 15
+      },
+      "exit": {
+       "sl_atr": 6.0,
+       "cap_pct": 5.0,
+       "tp1": 1.5,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 8.0,
+       "min_stop_ticks": 12,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 293,
+      "net": 92904,
+      "dd": 6530,
+      "nd": 14.23,
+      "win": 53.9,
+      "pf": 1.65,
+      "avg": 317.1,
+      "since": "2019-05-07",
+      "until": "2026-12-17",
+      "m3_trades": 3.4,
+      "m3_net": 1165,
+      "m3_worst": -6418,
+      "m3_up": 73
+     }
+    },
+    {
+     "id": "SB_10m_trendline_a",
+     "tag": "S2",
+     "engine": "kit",
+     "direction": "both",
+     "y": {
+      "name": "SB_10m_trendline_a",
+      "instrument": "SB",
+      "timeframe": 10,
+      "pattern": "trendline",
+      "fills": "realistic",
+      "pattern_settings": {
+       "setup": "trendline",
+       "max_age": 31,
+       "xf_hvr_max": 60,
+       "max_span": 104,
+       "min_risk_atr": 2.1
+      },
+      "exit": {
+       "sl_atr": 6.6,
+       "cap_pct": 9.4923,
+       "tp1": 5.0,
+       "frac": 0.33,
+       "lock": 0.25,
+       "trail": "atr",
+       "trail_v": 0.9926,
+       "min_stop_ticks": 16,
+       "max_hold_min": 4320
+      },
+      "costs": {
+       "commission": 0.0,
+       "slippage_ticks": 1
+      },
+      "risk_usd": 1000
+     },
+     "qcap": 9,
+     "max_day": 5,
+     "ref": {
+      "trades": 217,
+      "net": 95614,
+      "dd": 7538,
+      "nd": 12.68,
+      "win": 43.3,
+      "pf": 1.73,
+      "avg": 440.6,
+      "since": "2019-04-23",
+      "until": "2026-11-25",
+      "m3_trades": 2.4,
+      "m3_net": 1128,
+      "m3_worst": -4054,
+      "m3_up": 69
+     }
+    }
+   ],
+   "ref": {
+    "trades": 510,
+    "net": 188518,
+    "dd": 9587,
+    "nd": 19.66,
+    "win": 49.4,
+    "pf": 1.69,
+    "avg": 369.6,
+    "since": "2019-04-23",
+    "until": "2026-12-17",
+    "m3_trades": 5.7,
+    "m3_net": 2049,
+    "m3_worst": -6798,
+    "m3_up": 74
+   }
+  }
+ ]
+}

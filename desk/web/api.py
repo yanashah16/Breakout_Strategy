@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -85,7 +85,7 @@ class LimitsReq(BaseModel):
     max_stock_pct: Optional[float] = None
 
 
-def build(engine, stocks=None, stockpat=None, premium=None) -> FastAPI:
+def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
@@ -206,6 +206,8 @@ def build(engine, stocks=None, stockpat=None, premium=None) -> FastAPI:
             stockpat.close_all()
         if premium is not None:
             premium.close_all()
+        if grains is not None:
+            grains.close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- US stocks (desk/stocks)
@@ -252,6 +254,50 @@ def build(engine, stocks=None, stockpat=None, premium=None) -> FastAPI:
     @app.post("/api/stocks/close-all")
     def stocks_close_all():
         _stocks().close_all()
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- Grains (desk/grains)
+    def _gr():
+        if grains is None:
+            raise HTTPException(503, "the Grains desk is not running")
+        return grains
+
+    @app.get("/api/grains/state")
+    def grains_state():
+        return _gr().state()
+
+    @app.get("/api/grains/analysis")
+    def grains_analysis(scope: str = "all", days: int = 0):
+        return run(_gr().analysis, scope, max(0, days))
+
+    @app.post("/api/grains/groups/{gid}/enable")
+    def grains_enable(gid: str, body: dict = Body(...)):
+        run(_gr().set_enabled, gid, bool(body.get("enabled")))
+        return {"ok": True}
+
+    @app.post("/api/grains/enable-all")
+    def grains_enable_all(body: dict = Body(...)):
+        run(_gr().set_all, bool(body.get("enabled")))
+        return {"ok": True}
+
+    @app.post("/api/grains/subs/{sid}/enable")
+    def grains_sub(sid: str, body: dict = Body(...)):
+        run(_gr().set_sub, sid, bool(body.get("enabled")))
+        return {"ok": True}
+
+    @app.post("/api/grains/groups/{gid}/risk")
+    def grains_risk(gid: str, body: dict = Body(...)):
+        run(_gr().set_risk, gid, body.get("risk_usd"))
+        return {"ok": True}
+
+    @app.post("/api/grains/groups/{gid}/close")
+    def grains_close(gid: str):
+        run(_gr().close, gid)
+        return {"ok": True}
+
+    @app.post("/api/grains/close-all")
+    def grains_close_all():
+        _gr().close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- Stock Patterns (desk/stockpat)
@@ -375,6 +421,10 @@ def build(engine, stocks=None, stockpat=None, premium=None) -> FastAPI:
     @app.get("/zones")
     def page_zones():
         return FileResponse(STATIC / "zones.html")
+
+    @app.get("/grains")
+    def page_grains():
+        return FileResponse(STATIC / "grains.html")
 
     @app.get("/live")
     def page_live():

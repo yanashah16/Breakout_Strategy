@@ -1,0 +1,1525 @@
+//@version=6
+// ZS_60m_combined_strategy -- 7 strategies combined: ZS 60m. Built by FINAL_STRATEGIES/tools/make_pine.py from the strategy yamls.
+// Every sub-strategy (S1, S2 ...) trades on its own: own position, stop, targets and quantity limit. Several can be in a
+// trade at the same time, also in opposite directions, and the virtual results are in the table.
+// STRATEGY VERSION: the subs' orders go to ONE net position, so opposite subs net out in the Strategy Tester. The table shows the results: $, whole contracts, 1 tick slippage
+// per fill, no commission, $1000 risk per trade. Alerts: one per entry / exit / add-on of any sub (Any alert() call).
+// Chart: CBOT:ZS1!, 60 minutes. Differences to the Python backtest: the Python grains engine fills on 1-minute
+// bars (here: chart bars, the bar's nearer extreme first), TradingView's contract rolls and data differ, and the
+// history TradingView loads is shorter.
+strategy("ZS_60m_combined_strategy", "ZS_60m_combined_strategy", overlay=true, process_orders_on_close=false, pyramiding=0, initial_capital=100000, currency=currency.USD, commission_type=strategy.commission.cash_per_contract, commission_value=0, slippage=1, margin_long=0, margin_short=0, max_labels_count=500, max_bars_back=1000, use_bar_magnifier=true)
+TF    = 60
+TICK  = 0.25
+PV    = 50.0                                             // $ per 1.0 price move per contract
+RISK  = input.float(1000.0, "Risk per trade ($)", group="Display")
+SHOWL = input.bool(true, "Trade labels", group="Display")
+FROM  = input.time(timestamp("2000-01-01 00:00"), "Count trades from", group="Display")
+// ---------------------------------------------------------------- back-adjusted prices (as the Python backtest)
+// The research data is the BACK-ADJUSTED continuous contract: no price jump at the contract rolls. TradingView's
+// plain chart (ZS1! etc.) jumps at every roll, which breaks stops / P&L of trades held over a roll. So every signal,
+// stop and result here uses the back-adjusted bars; OFF = chart price - back-adjusted price (0 on the current contract)
+// puts the real orders (strategy version) and the labels at the chart's own prices.
+TKA = ticker.modify(syminfo.tickerid, backadjustment = backadjustment.on)
+[A_o, A_h, A_l, A_c, A_v] = request.security(TKA, timeframe.period, [open, high, low, close, volume])
+A_hlc3 = (A_h + A_l + A_c) / 3
+OFF   = close - A_c
+// the stop cap (capPct % of price) needs the REAL contract price, whatever the chart's own back-adjust setting is
+TKR = ticker.modify(syminfo.tickerid, backadjustment = backadjustment.off)
+R_c  = request.security(TKR, timeframe.period, close)
+ROFF = R_c - A_c
+RAW_H = high
+RAW_L = low
+f_trA() => na(A_c[1]) ? A_h - A_l : math.max(A_h - A_l, math.abs(A_h - A_c[1]), math.abs(A_l - A_c[1]))
+f_atrA(simple int n) => ta.rma(f_trA(), n)
+f_dmiA(simple int n, simple int sm) =>
+    float up = A_h - A_h[1]
+    float dn = A_l[1] - A_l
+    float pdm = na(up) ? na : up > dn and up > 0 ? up : 0.0
+    float mdm = na(dn) ? na : dn > up and dn > 0 ? dn : 0.0
+    float tr_ = ta.rma(f_trA(), n)
+    float pl = 100 * ta.rma(pdm, n) / tr_
+    float mi = 100 * ta.rma(mdm, n) / tr_
+    float sm_ = pl + mi
+    [pl, mi, ta.rma(100 * math.abs(pl - mi) / (sm_ == 0 ? 1 : sm_), sm)]
+f_vwapA(float src, bool reset) =>
+    var float sp = 0.0
+    var float sv = 0.0
+    if reset
+        sp := 0.0
+        sv := 0.0
+    sp += src * A_v
+    sv += A_v
+    sv != 0 ? sp / sv : na
+tfOk  = timeframe.in_seconds() == TF * 60
+canTrade = time >= FROM and tfOk
+f_ny(int t) => hour(t, "America/New_York") * 60 + minute(t, "America/New_York")
+f_rnd(float p, int sd, bool isStop) =>                    // a stop rounded against the trader (long: down), a target the other way
+    float q = p / TICK
+    isStop == (sd == 1) ? math.floor(q + 1e-9) * TICK : math.ceil(q - 1e-9) * TICK
+f_ceilTk(float x) => math.ceil(x / TICK - 1e-9) * TICK
+f_smaL(float x, int n) =>                                 // ta.sma for long windows (TradingView allows at most 5000 bars back)
+    var array<float> q = array.new_float()
+    var float sum = 0.0
+    if not na(x)
+        q.push(x)
+        sum += x
+        if q.size() > n
+            sum -= q.shift()
+    q.size() == n ? sum / n : na
+
+type Stat
+    int   n = 0
+    int   w = 0
+    float net = 0.0
+    float peak = 0.0
+    float dd = 0.0
+
+f_rec(Stat s, float u) =>
+    s.n := s.n + 1
+    s.w := s.w + (u > 0 ? 1 : 0)
+    s.net := s.net + u
+    s.peak := math.max(s.peak, s.net)
+    s.dd := math.max(s.dd, s.peak - s.net)
+
+var Stat ALL = Stat.new()
+f_lbl(string tag, int d, bool entry, float px, string txt) =>
+    if SHOWL
+        label.new(bar_index, entry ? (d == 1 ? RAW_L : RAW_H) : (d == 1 ? RAW_H : RAW_L), tag + " " + txt,
+             style=entry ? (d == 1 ? label.style_label_up : label.style_label_down) : (d == 1 ? label.style_label_down : label.style_label_up),
+             color=entry ? (d == 1 ? color.new(color.teal, 20) : color.new(color.maroon, 20)) : color.new(color.gray, 30),
+             textcolor=color.white, size=size.tiny)
+f_alert(string tag, string msg) =>
+    alert(syminfo.ticker + " " + str.tostring(TF) + "m " + tag + ": " + msg, alert.freq_all)
+
+// ---------------------------------------------------------------- run-kit engine (= realistic.py, on chart bars)
+// stop = min(slAtr x ATR, capPct % of price), skip if under minStop ticks; TP1 (part frac) -> stop to entry + lock R,
+// then trail tval x signal ATR behind the best price (moved stops act from the next bar); time exit after maxBars.
+// A stop entry fills at its level (the open if the bar gaps past it) and its exits already count on the fill bar.
+type KSub
+    string tag
+    float  tp1R
+    float  frac
+    float  lock
+    float  tval
+    int    maxBars
+    int    qcap
+    float  pL = na
+    float  pS = na
+    float  pDL = na
+    float  pDS = na
+    float  pA = na
+    int    usedL = -1
+    int    usedS = -1
+    int    d = 0
+    int    eBar = na
+    float  f = na
+    float  risk = na
+    float  a = na
+    float  s = na
+    float  ns = na
+    float  tpx = na
+    float  best = na
+    bool   open1 = true
+    float  w = 1.0
+    float  res = 0.0
+    int    q = 0
+    int    lastExit = -1
+    Stat   st
+
+method kopen(KSub k, int d, float f, float dist, float a) =>
+    k.d := d
+    k.eBar := bar_index
+    k.f := f
+    k.risk := dist
+    k.a := a
+    k.s := f_rnd(f - d * dist, d, true)
+    k.ns := k.s
+    k.tpx := f_rnd(f + d * k.tp1R * dist, d, false)
+    k.best := f
+    k.open1 := true
+    k.w := 1.0
+    k.res := 0.0
+    k.q := math.min(math.max(1, int(math.round(RISK / (dist * PV)))), k.qcap)
+    f_lbl(k.tag, d, true, f, (d == 1 ? "L " : "S ") + str.tostring(k.q))
+    f_alert(k.tag, (d == 1 ? "BUY " : "SELL ") + str.tostring(k.q) + " @ " + str.tostring(f) + "  stop " + str.tostring(k.s) + "  TP1 " + str.tostring(k.tpx))
+
+method kmanage(KSub k) =>
+    if k.d != 0
+        int d = k.d
+        bool done = false
+        float px = na
+        k.s := k.ns
+        if d == 1 ? A_l <= k.s : A_h >= k.s
+            float fill = k.s
+            if bar_index > k.eBar
+                fill := d == 1 ? math.min(k.s, A_o) : math.max(k.s, A_o)
+            k.res := k.res + k.w * (fill - k.f) * d / k.risk
+            done := true
+            px := fill
+        else
+            if k.open1 and (d == 1 ? A_h >= k.tpx : A_l <= k.tpx)
+                k.res := k.res + k.frac * (k.tpx - k.f) * d / k.risk
+                k.w := 1.0 - k.frac
+                k.open1 := false
+                float lk = f_rnd(k.f + d * k.lock * k.risk, d, true)
+                k.ns := d == 1 ? math.max(k.ns, lk) : math.min(k.ns, lk)
+                if k.w <= 1e-9
+                    done := true
+                    px := k.tpx
+                else
+                    f_alert(k.tag, "TP1 " + str.tostring(k.tpx) + ", stop now " + str.tostring(k.ns))
+            if not done
+                k.best := d == 1 ? math.max(k.best, A_h) : math.min(k.best, A_l)
+                if not k.open1
+                    float tl = f_rnd(k.best - d * k.tval * k.a, d, true)
+                    k.ns := d == 1 ? math.max(k.ns, tl) : math.min(k.ns, tl)
+                if bar_index >= k.eBar + k.maxBars
+                    k.res := k.res + k.w * (A_c - k.f) * d / k.risk
+                    done := true
+                    px := A_c
+        if done
+            float r = k.res - 2 * TICK / k.risk
+            float u = r * k.risk * PV * k.q
+            f_rec(k.st, u)
+            f_rec(ALL, u)
+            f_lbl(k.tag, d, false, px, (u >= 0 ? "+" : "") + str.tostring(math.round(u)))
+            f_alert(k.tag, "EXIT " + (d == 1 ? "long" : "short") + " @ " + str.tostring(px) + "  $" + str.tostring(math.round(u)))
+            k.d := 0
+            k.lastExit := bar_index
+
+// stop orders placed at the last bar's close for this bar only (one cancels the other)
+method kfill(KSub k) =>
+    if k.d == 0 and (not na(k.pL) or not na(k.pS))
+        bool up = not na(k.pL) and A_h >= k.pL
+        bool dn = not na(k.pS) and A_l <= k.pS
+        if up and dn
+            if math.abs(k.pL - A_o) <= math.abs(A_o - k.pS)
+                dn := false
+            else
+                up := false
+        if up
+            k.kopen(1, math.max(A_o, k.pL), k.pDL, k.pA)
+        else if dn
+            k.kopen(-1, math.min(A_o, k.pS), k.pDS, k.pA)
+    k.pL := na
+    k.pS := na
+
+// ---------------------------------------------------------------- grains engine (= xeng3.py, on chart bars)
+// orders: typ 0 market at the next open, 1 limit, 2 stop, 3 stop bracket, 4 limit bracket (limits fill when traded
+// through by a tick); stop = slA x ATR (chart or daily) or the pattern stop capped at that; base qty = $risk / stop,
+// capped (qcap), x2 on a hot entry candle (vmode 1/3), + base on a hot candle our way right after the entry (vmode 2/3);
+// TP1 (part frac, then optional stop to entry), TP2, break-even after beR, trail trA x ATR after trStart R, exit on
+// the next opposite signal (flip), end of day (eod), max hold (minutes). One trade at a time per sub.
+type GSub
+    string tag
+    int    unit
+    float  slA
+    int    smode
+    float  tp1R
+    float  frac
+    float  tp2R
+    float  beR
+    float  trA
+    float  trS
+    float  hold
+    bool   eod
+    bool   flip
+    bool   lockBE
+    int    vm
+    float  qcap
+    float  minTk
+    array<int>   pTyp
+    array<int>   pDir
+    array<float> pLv
+    array<float> pLv2
+    array<int>   pExp
+    array<int>   pFrom
+    array<float> pA0
+    array<float> pA1
+    array<float> pSd
+    array<int>   pHot
+    array<int>   pSig
+    int    d = 0
+    int    typ = 0
+    int    fBar = na
+    int    t0 = na
+    int    sigBar = na
+    float  ep = na
+    float  avg = na
+    float  dist = na
+    float  a = na
+    float  qb = 0.0
+    float  q = 0.0
+    float  q1 = 0.0
+    float  left = 0.0
+    float  stop = na
+    float  t1 = na
+    float  t2 = na
+    float  best = na
+    bool   done1 = false
+    float  pnl = 0.0
+    float  maxq = 0.0
+    int    addBar = na
+    bool   flipNow = false
+    Stat   st
+
+f_gnew(string tag, int unit, float slA, int smode, float tp1R, float frac, float tp2R, float beR, float trA, float trS,
+     float hold, bool eod, bool flip, bool lockBE, int vm, float qcap, float minTk) =>
+    GSub.new(tag, unit, slA, smode, tp1R, frac, tp2R, beR, trA, trS, math.min(hold, 10080.0), eod, flip, lockBE, vm, qcap, minTk,
+         array.new_int(), array.new_int(), array.new_float(), array.new_float(), array.new_int(), array.new_int(),
+         array.new_float(), array.new_float(), array.new_float(), array.new_int(), array.new_int(), st=Stat.new())
+
+method gclear(GSub g) =>
+    g.pTyp.clear()
+    g.pDir.clear()
+    g.pLv.clear()
+    g.pLv2.clear()
+    g.pExp.clear()
+    g.pFrom.clear()
+    g.pA0.clear()
+    g.pA1.clear()
+    g.pSd.clear()
+    g.pHot.clear()
+    g.pSig.clear()
+
+// a new order from the signal on this bar's close: live from the next bar to bar index exp
+method gorder(GSub g, int typ, int dir, float lv, float lv2, int exp, float a0, float a1, float sd, bool hot) =>
+    if g.d == 0 and a0 > 0
+        g.pTyp.push(typ)
+        g.pDir.push(dir)
+        g.pLv.push(lv)
+        g.pLv2.push(nz(lv2))
+        g.pExp.push(exp)
+        g.pFrom.push(bar_index + 1)
+        g.pA0.push(a0)
+        g.pA1.push(nz(a1))
+        g.pSd.push(na(sd) ? -1.0 : sd)
+        g.pHot.push(hot ? 1 : 0)
+        g.pSig.push(bar_index)
+
+method gclose(GSub g, float px, string why) =>
+    g.pnl := g.pnl + g.d * (px - g.avg) * PV * g.left
+    g.left := 0.0
+    f_rec(g.st, g.pnl)
+    f_rec(ALL, g.pnl)
+    f_lbl(g.tag, g.d, false, px, (g.pnl >= 0 ? "+" : "") + str.tostring(math.round(g.pnl)))
+    f_alert(g.tag, "EXIT " + (g.d == 1 ? "long" : "short") + " (" + why + ") @ " + str.tostring(px) + "  $" + str.tostring(math.round(g.pnl)))
+    g.d := 0
+
+// stop distance and quantities of pending order k
+method gsize(GSub g, int k) =>
+    float a = g.unit == 0 ? g.pA0.get(k) : g.pA1.get(k)
+    float dist = g.slA * a
+    float sd = g.pSd.get(k)
+    if g.smode == 1 and sd > 0
+        dist := math.min(sd, g.slA * a)
+    dist := math.max(dist, 2 * TICK)
+    if g.minTk > 0
+        dist := math.max(dist, g.minTk * TICK)
+    dist := f_ceilTk(dist)
+    float qb = math.max(1.0, math.floor(RISK / (dist * PV) + 0.5))
+    if g.qcap > 0
+        qb := math.min(qb, g.qcap)
+    float q = (g.vm == 1 or g.vm == 3) and g.pHot.get(k) > 0 ? qb * 2 : qb
+    float q1 = q
+    if g.frac < 0.999 and q >= 2
+        q1 := math.min(q - 1, math.max(1.0, math.floor(q * g.frac + 0.5)))
+    [a, dist, qb, q, q1]
+
+method gopen(GSub g, int k, int d, float ep) =>
+    float a = g.unit == 0 ? g.pA0.get(k) : g.pA1.get(k)
+    if a > 0
+        [a_, dist, qb, q, q1] = g.gsize(k)
+        g.d := d
+        g.typ := g.pTyp.get(k)
+        g.fBar := bar_index
+        g.t0 := time
+        g.sigBar := g.pSig.get(k)
+        g.ep := ep
+        g.avg := ep
+        g.dist := dist
+        g.a := a
+        g.qb := qb
+        g.q := q
+        g.q1 := q1
+        g.left := q
+        g.maxq := q
+        g.pnl := 0.0
+        g.stop := ep - d * dist
+        g.t1 := g.tp1R > 0 ? ep + d * f_ceilTk(g.tp1R * dist) : na
+        g.t2 := g.tp2R > 0 ? ep + d * f_ceilTk(g.tp2R * dist) : na
+        g.best := ep
+        g.done1 := g.tp1R <= 0
+        g.addBar := na
+        g.flipNow := false
+        f_lbl(g.tag, d, true, ep, (d == 1 ? "L " : "S ") + str.tostring(q))
+        f_alert(g.tag, (d == 1 ? "BUY " : "SELL ") + str.tostring(q) + " @ " + str.tostring(ep) + "  stop " + str.tostring(g.stop) +
+             (na(g.t1) ? "" : "  TP1 " + str.tostring(g.t1)) + (na(g.t2) ? "" : "  TP2 " + str.tostring(g.t2)))
+
+// orders that went live: the oldest one that fills on this bar opens the trade, the others are dropped
+method gfill(GSub g) =>
+    if g.d == 0 and g.pTyp.size() > 0
+        int i = 0
+        while i < g.pTyp.size()
+            if bar_index > g.pExp.get(i)
+                g.pTyp.remove(i)
+                g.pDir.remove(i)
+                g.pLv.remove(i)
+                g.pLv2.remove(i)
+                g.pExp.remove(i)
+                g.pFrom.remove(i)
+                g.pA0.remove(i)
+                g.pA1.remove(i)
+                g.pSd.remove(i)
+                g.pHot.remove(i)
+                g.pSig.remove(i)
+                continue
+            if bar_index >= g.pFrom.get(i)
+                int typ = g.pTyp.get(i)
+                int d = g.pDir.get(i)
+                float lv = g.pLv.get(i)
+                float lv2 = g.pLv2.get(i)
+                float ep = na
+                if typ == 0
+                    ep := A_o + d * TICK
+                else if typ == 1
+                    if d > 0 and A_l <= lv - TICK
+                        ep := math.min(A_o, lv)
+                    else if d < 0 and A_h >= lv + TICK
+                        ep := math.max(A_o, lv)
+                else if typ == 2
+                    if d > 0 and A_h >= lv
+                        ep := math.max(A_o, lv) + TICK
+                    else if d < 0 and A_l <= lv
+                        ep := math.min(A_o, lv) - TICK
+                else if typ == 3
+                    bool up = A_h >= lv
+                    bool dn = A_l <= lv2
+                    if up and dn
+                        if math.abs(lv - A_o) <= math.abs(A_o - lv2)
+                            dn := false
+                        else
+                            up := false
+                    if up
+                        d := 1
+                        ep := math.max(A_o, lv) + TICK
+                    else if dn
+                        d := -1
+                        ep := math.min(A_o, lv2) - TICK
+                else
+                    bool up = A_h >= lv + TICK
+                    bool dn = A_l <= lv2 - TICK
+                    if up and dn
+                        if math.abs(lv - A_o) <= math.abs(A_o - lv2)
+                            dn := false
+                        else
+                            up := false
+                    if up
+                        d := -1
+                        ep := math.max(A_o, lv)
+                    else if dn
+                        d := 1
+                        ep := math.min(A_o, lv2)
+                if not na(ep)
+                    g.gopen(i, d, ep)
+                    if g.d != 0
+                        break
+            i += 1
+        if g.d != 0
+            g.gclear()
+
+// one bar of the open trade (python order per minute: add, flip, stop, TP1, TP2, eod, hold, then best / BE / trail)
+method gmanage(GSub g, bool eodBar, int nextOpen) =>
+    if g.d != 0
+        int d = g.d
+        bool fb = bar_index == g.fBar
+        bool lim = g.typ == 1 or g.typ == 4
+        bool nof = lim and fb
+        if g.addBar == bar_index and g.left > 0
+            float px = A_o + d * TICK
+            g.avg := (g.avg * g.left + px * g.qb) / (g.left + g.qb)
+            g.left := g.left + g.qb
+            g.maxq := math.max(g.maxq, g.left)
+            f_alert(g.tag, "ADD " + str.tostring(g.qb) + " @ " + str.tostring(px))
+        if g.flipNow and not fb
+            g.gclose(A_o - d * TICK, "opposite signal")
+        if g.d != 0
+            // the bar's nearer extreme is reached first (TradingView's bar assumption)
+            bool favFirst = d == 1 ? (A_h - A_o) <= (A_o - A_l) : (A_o - A_l) <= (A_h - A_o)
+            for pass = 0 to 1
+                bool doStop = (pass == 0) != favFirst
+                if g.d == 0
+                    break
+                if doStop
+                    if d == 1 ? A_l <= g.stop : A_h >= g.stop
+                        float px = (d == 1 ? math.min(A_o, g.stop) : math.max(A_o, g.stop)) - d * TICK
+                        if fb
+                            px := g.stop - d * TICK
+                        g.gclose(px, "stop")
+                else if not nof
+                    if not g.done1 and (d == 1 ? A_h >= g.t1 : A_l <= g.t1)
+                        g.done1 := true
+                        float px = d == 1 ? math.max(A_o, g.t1) : math.min(A_o, g.t1)
+                        if fb
+                            px := g.t1
+                        float qq = math.min(g.q1, g.left)
+                        g.pnl := g.pnl + d * (px - g.avg) * PV * qq
+                        g.left := g.left - qq
+                        if g.lockBE
+                            g.stop := d == 1 ? math.max(g.stop, g.ep) : math.min(g.stop, g.ep)
+                        if g.left <= 0
+                            g.left := qq
+                            g.pnl := g.pnl - d * (px - g.avg) * PV * qq
+                            g.gclose(px, "TP1")
+                        else
+                            f_alert(g.tag, "TP1 " + str.tostring(qq) + " @ " + str.tostring(px))
+                    if g.d != 0 and g.tp2R > 0 and (d == 1 ? A_h >= g.t2 : A_l <= g.t2)
+                        float px = d == 1 ? math.max(A_o, g.t2) : math.min(A_o, g.t2)
+                        if fb
+                            px := g.t2
+                        g.gclose(px, "TP2")
+            if g.d != 0 and g.eod and eodBar
+                g.gclose(A_c - d * TICK, "end of day")
+            if g.d != 0 and nextOpen - g.t0 >= g.hold * 60000          // python: out before the next bar if it would pass the hold
+                g.gclose(A_c - d * TICK, "time")
+            if g.d != 0
+                if not nof
+                    g.best := d == 1 ? math.max(g.best, A_h) : math.min(g.best, A_l)
+                float mfe = d * (g.best - g.ep)
+                if g.beR > 0 and mfe >= g.beR * g.dist
+                    g.stop := d == 1 ? math.max(g.stop, g.ep) : math.min(g.stop, g.ep)
+                if g.trA > 0 and mfe >= g.trS * g.dist
+                    float ns = g.best - d * g.trA * g.a
+                    g.stop := d == 1 ? math.max(g.stop, ns) : math.min(g.stop, ns)
+
+// at the bar's close: schedule the add-on, mark a flip exit
+method gclose_bar(GSub g, int bok, int sigDir) =>
+    if g.d != 0
+        if (g.vm == 2 or g.vm == 3) and na(g.addBar)
+            int ab = g.typ == 0 ? g.fBar : g.fBar + 1
+            if bar_index == ab
+                g.addBar := bok == g.d ? bar_index + 1 : -1
+        if g.flip and g.typ < 3 and sigDir == -g.d and bar_index > g.sigBar
+            g.flipNow := true
+
+// real orders of a run-kit sub for the next bar (strategy version): its stop + TP1, or its stop entries
+f_kq(KSub k, float dist) => math.min(math.max(1, int(math.round(RISK / (dist * PV)))), k.qcap)
+f_kt1(KSub k) => k.frac < 0.999 and k.q >= 2 ? math.min(k.q - 1, math.max(1, int(math.round(k.q * k.frac)))) : k.q
+method kwant(KSub k) => k.d == 0 ? 0.0 : k.d * float(k.open1 ? k.q : k.q - f_kt1(k))
+method kplace(KSub k) =>
+    if k.d != 0
+        int t1 = f_kt1(k)
+        int left = k.open1 ? k.q : k.q - t1
+        if left > 0
+            strategy.order(k.tag + " SL", k.d == 1 ? strategy.short : strategy.long, qty=left, stop=k.ns + OFF, oca_name=k.tag + "x", oca_type=strategy.oca.reduce)
+        if k.open1
+            strategy.order(k.tag + " TP1", k.d == 1 ? strategy.short : strategy.long, qty=t1, limit=k.tpx + OFF, oca_name=k.tag + "x", oca_type=strategy.oca.reduce)
+    else
+        if not na(k.pL)
+            strategy.order(k.tag + " L", strategy.long, qty=f_kq(k, k.pDL), stop=k.pL < -1e8 ? na : k.pL + OFF, oca_name=k.tag + "e", oca_type=strategy.oca.cancel)
+        if not na(k.pS)
+            strategy.order(k.tag + " S", strategy.short, qty=f_kq(k, k.pDS), stop=k.pS > 1e8 ? na : k.pS + OFF, oca_name=k.tag + "e", oca_type=strategy.oca.cancel)
+
+// real orders of a grains sub for the next bar (strategy version)
+method gwant(GSub g) => g.d * g.left
+method gplace(GSub g) =>
+    if g.d != 0
+        dirX = g.d == 1 ? strategy.short : strategy.long
+        if g.flipNow
+            strategy.order(g.tag + " flip", dirX, qty=g.left)
+        else
+            float extra = 0.0
+            if g.addBar == bar_index + 1
+                extra := g.qb
+                strategy.order(g.tag + " add", g.d == 1 ? strategy.long : strategy.short, qty=g.qb)
+            float left = g.left + extra
+            strategy.order(g.tag + " SL", dirX, qty=left, stop=g.stop + OFF, oca_name=g.tag + "x", oca_type=strategy.oca.reduce)
+            if not g.done1
+                strategy.order(g.tag + " TP1", dirX, qty=math.min(g.q1, left), limit=g.t1 + OFF, oca_name=g.tag + "x", oca_type=strategy.oca.reduce)
+            if g.tp2R > 0
+                strategy.order(g.tag + " TP2", dirX, qty=left, limit=g.t2 + OFF, oca_name=g.tag + "x", oca_type=strategy.oca.reduce)
+    else
+        for i = 0 to g.pTyp.size() - 1
+            if g.pTyp.size() == 0
+                break
+            int nb = bar_index + 1
+            if nb >= g.pFrom.get(i) and nb <= g.pExp.get(i)
+                [a_, dist_, qb_, q_, q1_] = g.gsize(i)
+                if a_ > 0
+                    int typ = g.pTyp.get(i)
+                    int d = g.pDir.get(i)
+                    float lv = g.pLv.get(i)
+                    float lv2 = g.pLv2.get(i)
+                    string e = g.tag + " e" + str.tostring(i)
+                    if typ == 0
+                        strategy.order(e, d == 1 ? strategy.long : strategy.short, qty=q_)
+                    else if typ == 1
+                        strategy.order(e, d == 1 ? strategy.long : strategy.short, qty=q_, limit=lv + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+                    else if typ == 2
+                        strategy.order(e, d == 1 ? strategy.long : strategy.short, qty=q_, stop=lv + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+                    else if typ == 3
+                        strategy.order(e + "L", strategy.long, qty=q_, stop=lv + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+                        strategy.order(e + "S", strategy.short, qty=q_, stop=lv2 + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+                    else
+                        strategy.order(e + "S", strategy.short, qty=q_, limit=lv + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+                        strategy.order(e + "L", strategy.long, qty=q_, limit=lv2 + OFF, oca_name=g.tag + "e", oca_type=strategy.oca.cancel)
+
+// ---------------------------------------------------------------- grains: shared series
+G_atr   = f_atrA(14)
+G_dA    = request.security(TKA, "D", ta.atr(14)[1], lookahead=barmerge.lookahead_on)
+G_rsi   = ta.rsi(A_c, 14)
+f_ivr() =>                                             // 20-day historical volatility ranked over 252 days (IV-rank stand-in)
+    float rc = request.security(TKR, "D", close)       // v2: return on the REAL price, lo / hi from 120 days on (= signals3)
+    float hv = ta.stdev((close - close[1]) / math.abs(rc[1]), 20, false) * math.sqrt(252)
+    float lo = na
+    float hi = na
+    int cnt = 0
+    for i = 0 to 251
+        float x = hv[i]
+        if not na(x)
+            cnt += 1
+            lo := na(lo) ? x : math.min(lo, x)
+            hi := na(hi) ? x : math.max(hi, x)
+    cnt >= 120 ? 100 * (hv - lo) / (hi - lo) : na
+G_ivr   = request.security(TKA, "D", f_ivr()[1], lookahead=barmerge.lookahead_on)
+G_wk    = request.security(TKA, "W", open, lookahead=barmerge.lookahead_on)
+G_wkP   = request.security(TKA, "W", open[1], lookahead=barmerge.lookahead_on)
+G_mod   = f_ny(time)
+G_night = G_mod >= 1200 or G_mod < 525
+G_h0    = A_v >= 1.5 * ta.sma(A_v, 6)[1]
+G_hot   = G_h0 or G_h0[1]
+G_bok   = G_h0 and A_c > A_o ? 1 : G_h0 and A_c < A_o ? -1 : 0
+G_sf    = bar_index > 0 and G_night != G_night[1]     // first bar of a session
+G_eod   = G_mod == int(math.floor(859 / TF)) * TF      // the bar that holds 14:19 New York (end of the day session)
+G_dow   = dayofweek(time, "America/New_York")
+f_ts(int t, int hh, int mm, int addDays) => timestamp("America/New_York", year(t, "America/New_York"), month(t, "America/New_York"), dayofmonth(t, "America/New_York"), hh, mm) + addDays * 86400000
+G_next  = G_eod ? f_ts(time, 20, 0, G_dow == dayofweek.friday ? 2 : 0) : time_close     // A_o time of the next bar
+G_tdt   = time + 4 * 3600000
+G_tday  = year(G_tdt, "America/New_York") * 10000 + month(G_tdt, "America/New_York") * 100 + dayofmonth(G_tdt, "America/New_York")
+
+// ================================================================ S1: ZS_60m_donchian_400-800 (grains donchian)
+[g1_dp, g1_dm, g1_adx] = f_dmiA(14, 14)
+g1_am = g1_adx < 30.0
+g1_hh = ta.highest(A_h, 20)[1]
+g1_ll = ta.lowest(A_l, 20)[1]
+g1_fL = bar_index >= 60 and G_night
+g1_fS = bar_index >= 60 and G_night
+g1_xL = (A_c > g1_hh and A_c[1] <= g1_hh[1] and A_c > A_hlc3 and g1_am)
+g1_xS = (A_c < g1_ll and A_c[1] >= g1_ll[1] and A_c < A_hlc3 and g1_am)
+g1_sig = g1_xL and g1_fL ? 1 : g1_xS and g1_fS ? -1 : 0
+g1_typ = 0
+g1_lv = 0.0
+g1_lv2 = 0.0
+g1_exp = bar_index + 1
+float g1_sd = na
+var GSub S1 = f_gnew("S1", 0, 6.0, 1, 1.5, 1.0, 0.0, 0.5, 8.0, 1.0, 7200.0, false, false, true, 0, 1.0, 54.0)
+S1.gfill()
+S1.gmanage(G_eod, G_next)
+S1.gclose_bar(G_bok, g1_sig == 2 ? 0 : g1_sig)
+if canTrade and g1_sig != 0 and G_atr > 0
+    S1.gorder(g1_typ, g1_sig == 2 ? 0 : g1_sig, g1_lv, g1_lv2, g1_exp, G_atr, G_dA, g1_sd, G_hot)
+
+// ================================================================ S2: ZS_60m_stflip_400-800 (grains stflip)
+g2_a = f_atrA(10)
+g2_up = (A_h + A_l) / 2 - 3.0 * g2_a
+g2_dn = (A_h + A_l) / 2 + 3.0 * g2_a
+var float g2_fu = na
+var float g2_fd = na
+var int g2_d = 1
+float g2_pfu = g2_fu
+float g2_pfd = g2_fd
+if not na(g2_a)
+    g2_fu := not na(g2_pfu) and A_c[1] > g2_pfu ? math.max(g2_up, g2_pfu) : g2_up
+    g2_fd := not na(g2_pfd) and A_c[1] < g2_pfd ? math.min(g2_dn, g2_pfd) : g2_dn
+    g2_d := not na(g2_pfd) and A_c > g2_pfd ? 1 : not na(g2_pfu) and A_c < g2_pfu ? -1 : g2_d
+else
+    g2_fu := na
+    g2_fd := na
+g2_fL = bar_index >= 60 and (G_ivr < 50)
+g2_fS = bar_index >= 60 and (G_ivr < 50)
+g2_xL = (g2_d > 0 and g2_d[1] < 0)
+g2_xS = (g2_d < 0 and g2_d[1] > 0)
+g2_sig = g2_xL and g2_fL ? 1 : g2_xS and g2_fS ? -1 : 0
+g2_typ = 0
+g2_lv = 0.0
+g2_lv2 = 0.0
+g2_exp = bar_index + 1
+float g2_sd = na
+var GSub S2 = f_gnew("S2", 1, 1.5, 0, 1.5, 1.0, 2.0, 0.5, 0.5, 1.0, 2880.0, false, false, false, 1, 1.0, 0.0)
+S2.gfill()
+S2.gmanage(G_eod, G_next)
+S2.gclose_bar(G_bok, g2_sig == 2 ? 0 : g2_sig)
+if canTrade and g2_sig != 0 and G_atr > 0
+    S2.gorder(g2_typ, g2_sig == 2 ? 0 : g2_sig, g2_lv, g2_lv2, g2_exp, G_atr, G_dA, g2_sd, G_hot)
+
+// ================================================================ S3: ZS_60m_dip_a (run kit, market entry at the close)
+k3_dipN = 50
+k3_dipLook = 40
+k3_dipK = 1.0
+k3_atrLen = 14
+k3_useL = true
+k3_useS = true
+k3_tradeHours = "18:00-09:30"
+k3_xfDadxMin = 20.0
+k3_xfVixMax = 30.0
+k3_xfHvrMax = 80.0
+k3_xfHvrMin = 20.0
+k3_slAtr = 3.0
+k3_capPct = 1.0
+k3_minStopTk = 16
+k3_tp1R = 4.0
+k3_fracPct = 33.0
+k3_lockR = 0.0
+k3_trailAtr = 0.0
+k3_maxHoldMin = 4320
+k3_riskUsd = 1000.0
+k3_showLabels = true
+k3_tick  = syminfo.mintick
+k3_pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+k3_atrv  = f_atrA(k3_atrLen)
+k3_f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+k3_f_inHours(int m, string w) =>
+    bool ok = true
+    if str.length(w) == 11
+        int a = k3_f_hm(str.substring(w, 0, 5))
+        int b = k3_f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+k3_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+k3_tfMin = int(timeframe.in_seconds() / 60)
+k3_f_next(int m) =>
+    int n = (m + k3_tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / k3_tfMin)) * k3_tfMin : n >= 860 and n < 1200 ? 1200 : n
+k3_f_stopTk(float p, int d) => d == 1 ? math.floor(p / k3_tick + 1e-9) * k3_tick : math.ceil(p / k3_tick - 1e-9) * k3_tick
+k3_f_rank(float x, int n) =>
+    int cnt = 0
+    int tot = 0
+    for i = 0 to n - 1
+        v = x[i]
+        if not na(v)
+            tot += 1
+            if v <= x
+                cnt += 1
+    tot >= 60 ? 100.0 * cnt / tot : na
+k3_f_ymd(int t, string tz) => year(t, tz) * 10000 + month(t, tz) * 100 + dayofmonth(t, tz)
+k3_sesYmd = k3_f_ymd(time + 21600000, "America/New_York")
+k3_tkAdj = ticker.modify(syminfo.tickerid, backadjustment = backadjustment.on)
+k3_f_hvr() =>
+    r = (close - close[1]) / math.abs(request.security(TKR, "D", close)[1])
+    k3_f_rank(ta.stdev(r, 20), 252)
+k3_f_dadx() =>
+    [p_, m_, a_] = ta.dmi(14, 14)
+    a_
+[k3_xfHvr, k3_xfDadx] = request.security(k3_tkAdj, "D", [k3_f_hvr()[1], k3_f_dadx()[1]], lookahead = barmerge.lookahead_on)
+[k3_vxT0, k3_vxC0, k3_vxR0] = request.security("CBOE:VIX", "D", [time, close, k3_f_rank(close, 252)], lookahead = barmerge.lookahead_on)
+[k3_vxC1, k3_vxR1] = request.security("CBOE:VIX", "D", [close[1], k3_f_rank(close, 252)[1]], lookahead = barmerge.lookahead_on)
+bool k3_vxDone = k3_f_ymd(k3_vxT0 + 43200000, "America/Chicago") < k3_sesYmd
+k3_xfVix  = k3_vxDone ? k3_vxC0 : k3_vxC1
+k3_xfVixr = k3_vxDone ? k3_vxR0 : k3_vxR1
+k3_dpNewH = A_h >= ta.highest(A_h, k3_dipN)
+k3_dpNewL = A_l <= ta.lowest(A_l, k3_dipN)
+k3_dpRecH = ta.highest(k3_dpNewH ? 1 : 0, k3_dipLook)[1] > 0
+k3_dpRecL = ta.highest(k3_dpNewL ? 1 : 0, k3_dipLook)[1] > 0
+k3_dpHi   = ta.highest(A_h, k3_dipLook)[1]
+k3_dpLo   = ta.lowest(A_l, k3_dipLook)[1]
+float k3_sigL = k3_dpRecH and k3_dpHi - A_c[1] >= k3_dipK * k3_atrv[1] and A_c > A_o and A_c > A_h[1] ? A_c : na
+float k3_sigS = k3_dpRecL and A_c[1] - k3_dpLo >= k3_dipK * k3_atrv[1] and A_c < A_o and A_c < A_l[1] ? A_c : na
+float k3_stpL = na
+float k3_stpS = na
+k3_ancL = bar_index
+k3_ancS = bar_index
+k3_okL = k3_useL and
+     k3_xfDadx >= k3_xfDadxMin and
+     k3_xfVix <= k3_xfVixMax and
+     k3_xfHvr <= k3_xfHvrMax and
+     k3_xfHvr >= k3_xfHvrMin
+k3_okS = k3_useS and
+     k3_xfDadx >= k3_xfDadxMin and
+     k3_xfVix <= k3_xfVixMax and
+     k3_xfHvr <= k3_xfHvrMax and
+     k3_xfHvr >= k3_xfHvrMin
+k3_rawL = k3_sigL
+k3_sigL := k3_okL ? k3_sigL : na
+k3_rawS = k3_sigS
+k3_sigS := k3_okS ? k3_sigS : na
+var KSub S3 = KSub.new("S3", 4.0, 0.33, 0.0, 0.0, int(math.floor(4320 / TF)), 6, st=Stat.new())
+k3_okBar = k3_f_inHours(k3_nyMin, k3_tradeHours)
+S3.kfill()
+S3.kmanage()
+k3_goL = k3_okBar and not na(k3_sigL) and k3_ancL != S3.usedL
+k3_goS = k3_okBar and not na(k3_sigS) and k3_ancS != S3.usedS
+if k3_goL
+    S3.usedL := k3_ancL
+if k3_goS
+    S3.usedS := k3_ancS
+if canTrade and (k3_goL or k3_goS) and S3.d == 0 and bar_index > S3.lastExit and k3_atrv > 0 and math.min(k3_slAtr * k3_atrv, k3_capPct * (A_c + ROFF) / 100) >= k3_minStopTk * TICK
+    S3.kopen(k3_goL ? 1 : -1, A_c, math.min(k3_slAtr * k3_atrv, k3_capPct * (A_c + ROFF) / 100), k3_atrv)
+
+// ================================================================ S4: ZS_60m_ema_cross_a (run kit, market entry at the close)
+k4_ecFast = 5
+k4_ecSlow = 21
+k4_atrLen = 14
+k4_useL = true
+k4_useS = false
+k4_tradeHours = ""
+k4_xfVixrMin = 20.0
+k4_xfVixMin = 15.0
+k4_slAtr = 3.0
+k4_capPct = 1.0
+k4_minStopTk = 12
+k4_tp1R = 6.0
+k4_fracPct = 100.0
+k4_lockR = 0.0
+k4_trailAtr = 0.0
+k4_maxHoldMin = 4320
+k4_riskUsd = 1000.0
+k4_showLabels = true
+k4_tick  = syminfo.mintick
+k4_pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+k4_atrv  = f_atrA(k4_atrLen)
+k4_f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+k4_f_inHours(int m, string w) =>
+    bool ok = true
+    if str.length(w) == 11
+        int a = k4_f_hm(str.substring(w, 0, 5))
+        int b = k4_f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+k4_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+k4_tfMin = int(timeframe.in_seconds() / 60)
+k4_f_next(int m) =>
+    int n = (m + k4_tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / k4_tfMin)) * k4_tfMin : n >= 860 and n < 1200 ? 1200 : n
+k4_f_stopTk(float p, int d) => d == 1 ? math.floor(p / k4_tick + 1e-9) * k4_tick : math.ceil(p / k4_tick - 1e-9) * k4_tick
+k4_f_rank(float x, int n) =>
+    int cnt = 0
+    int tot = 0
+    for i = 0 to n - 1
+        v = x[i]
+        if not na(v)
+            tot += 1
+            if v <= x
+                cnt += 1
+    tot >= 60 ? 100.0 * cnt / tot : na
+k4_f_ymd(int t, string tz) => year(t, tz) * 10000 + month(t, tz) * 100 + dayofmonth(t, tz)
+k4_sesYmd = k4_f_ymd(time + 21600000, "America/New_York")
+[k4_vxT0, k4_vxC0, k4_vxR0] = request.security("CBOE:VIX", "D", [time, close, k4_f_rank(close, 252)], lookahead = barmerge.lookahead_on)
+[k4_vxC1, k4_vxR1] = request.security("CBOE:VIX", "D", [close[1], k4_f_rank(close, 252)[1]], lookahead = barmerge.lookahead_on)
+bool k4_vxDone = k4_f_ymd(k4_vxT0 + 43200000, "America/Chicago") < k4_sesYmd
+k4_xfVix  = k4_vxDone ? k4_vxC0 : k4_vxC1
+k4_xfVixr = k4_vxDone ? k4_vxR0 : k4_vxR1
+k4_ecD = ta.ema(A_c, k4_ecFast) - ta.ema(A_c, k4_ecSlow)
+float k4_sigL = bar_index >= k4_ecSlow and k4_ecD > 0 and k4_ecD[1] <= 0 ? A_c : na
+float k4_sigS = bar_index >= k4_ecSlow and k4_ecD < 0 and k4_ecD[1] >= 0 ? A_c : na
+float k4_stpL = na
+float k4_stpS = na
+k4_ancL = bar_index
+k4_ancS = bar_index
+k4_okL = k4_useL and
+     k4_xfVixr >= k4_xfVixrMin and
+     k4_xfVix >= k4_xfVixMin
+k4_okS = k4_useS and
+     k4_xfVixr >= k4_xfVixrMin and
+     k4_xfVix >= k4_xfVixMin
+k4_rawL = k4_sigL
+k4_sigL := k4_okL ? k4_sigL : na
+k4_rawS = k4_sigS
+k4_sigS := k4_okS ? k4_sigS : na
+var KSub S4 = KSub.new("S4", 6.0, 1.0, 0.0, 0.0, int(math.floor(4320 / TF)), 6, st=Stat.new())
+k4_okBar = k4_f_inHours(k4_nyMin, k4_tradeHours)
+S4.kfill()
+S4.kmanage()
+k4_goL = k4_okBar and not na(k4_sigL) and k4_ancL != S4.usedL
+k4_goS = k4_okBar and not na(k4_sigS) and k4_ancS != S4.usedS
+if k4_goL
+    S4.usedL := k4_ancL
+if k4_goS
+    S4.usedS := k4_ancS
+if canTrade and (k4_goL or k4_goS) and S4.d == 0 and bar_index > S4.lastExit and k4_atrv > 0 and math.min(k4_slAtr * k4_atrv, k4_capPct * (A_c + ROFF) / 100) >= k4_minStopTk * TICK
+    S4.kopen(k4_goL ? 1 : -1, A_c, math.min(k4_slAtr * k4_atrv, k4_capPct * (A_c + ROFF) / 100), k4_atrv)
+
+// ================================================================ S5: ZS_60m_multitouch_a (run kit, market entry at the close)
+k5_pivotBars = 5
+k5_promAtr = 0.85
+k5_maxPiv = 16
+k5_minTouch = 3
+k5_minGap = 10
+k5_tolAtr = 0.35
+k5_slopeMin = 0.0
+k5_slopeMax = 1.0
+k5_minSpan = 15
+k5_breakAtr = 0.25
+k5_riskMin = 0.3
+k5_riskMax = 4.0
+k5_atrLen = 14
+k5_useL = true
+k5_useS = true
+k5_tradeHours = ""
+k5_minRisk = 0.49
+k5_hAdxTf = 60
+k5_hAdxLen = 14
+k5_hAdxMin = 20.0
+k5_hAdxMax = 0.0
+k5_slAtr = 1.5
+k5_capPct = 0.5
+k5_minStopTk = 12
+k5_tp1R = 7.0
+k5_fracPct = 33.0
+k5_lockR = 0.0
+k5_trailAtr = 1.5
+k5_maxHoldMin = 4320
+k5_riskUsd = 1000.0
+k5_showLabels = true
+k5_tick  = syminfo.mintick
+k5_pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+k5_atrv  = f_atrA(k5_atrLen)
+k5_f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+k5_f_inHours(int m, string w) =>
+    bool ok = true
+    if str.length(w) == 11
+        int a = k5_f_hm(str.substring(w, 0, 5))
+        int b = k5_f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+k5_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+k5_tfMin = int(timeframe.in_seconds() / 60)
+k5_f_next(int m) =>
+    int n = (m + k5_tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / k5_tfMin)) * k5_tfMin : n >= 860 and n < 1200 ? 1200 : n
+k5_f_stopTk(float p, int d) => d == 1 ? math.floor(p / k5_tick + 1e-9) * k5_tick : math.ceil(p / k5_tick - 1e-9) * k5_tick
+type k5_Rma
+    int   n   = 14
+    int   cnt = 0
+    float sum = 0.0
+    float v   = na
+method feed(k5_Rma s, float x) =>
+    s.cnt := s.cnt + 1
+    if s.cnt < s.n
+        s.sum := s.sum + x
+    else if s.cnt == s.n
+        s.v := (s.sum + x) / s.n
+    else
+        s.v := (s.v * (s.n - 1) + x) / s.n
+    s.v
+var int   k5_adCur = -1
+var int   k5_adFin = -1
+var float k5_adHi  = na
+var float k5_adLw  = na
+var float k5_adCl  = na
+k5_adH = array.new_float()
+k5_adL = array.new_float()
+k5_adC = array.new_float()
+k5_adBk = int(math.floor(time / (k5_hAdxTf * 60000)))
+if k5_adBk != k5_adCur
+    if k5_adCur >= 0 and k5_adFin != k5_adCur
+        array.push(k5_adH, k5_adHi)
+        array.push(k5_adL, k5_adLw)
+        array.push(k5_adC, k5_adCl)
+        k5_adFin := k5_adCur
+    k5_adCur := k5_adBk
+    k5_adHi := A_h
+    k5_adLw := A_l
+else
+    k5_adHi := math.max(k5_adHi, A_h)
+    k5_adLw := math.min(k5_adLw, A_l)
+k5_adCl := A_c
+if time + timeframe.in_seconds() * 1000 >= (k5_adBk + 1) * k5_hAdxTf * 60000 and k5_adFin != k5_adBk
+    array.push(k5_adH, k5_adHi)
+    array.push(k5_adL, k5_adLw)
+    array.push(k5_adC, k5_adCl)
+    k5_adFin := k5_adBk
+var k5_Rma k5_adTr = k5_Rma.new(n = k5_hAdxLen)
+var k5_Rma k5_adP  = k5_Rma.new(n = k5_hAdxLen)
+var k5_Rma k5_adM  = k5_Rma.new(n = k5_hAdxLen)
+var k5_Rma k5_adX  = k5_Rma.new(n = k5_hAdxLen)
+var float k5_adPh = na
+var float k5_adPl = na
+var float k5_adPc = na
+var float k5_htfAdx = na
+if array.size(k5_adC) > 0
+    for q = 0 to array.size(k5_adC) - 1
+        h_ = array.get(k5_adH, q)
+        l_ = array.get(k5_adL, q)
+        c_ = array.get(k5_adC, q)
+        if not na(k5_adPc)
+            up_ = h_ - k5_adPh
+            dn_ = k5_adPl - l_
+            t_ = k5_adTr.feed(math.max(h_ - l_, math.max(math.abs(h_ - k5_adPc), math.abs(l_ - k5_adPc))))
+            p_ = k5_adP.feed(up_ > dn_ and up_ > 0 ? up_ : 0.0)
+            m_ = k5_adM.feed(dn_ > up_ and dn_ > 0 ? dn_ : 0.0)
+            if not na(t_) and t_ > 0
+                dp_ = 100 * p_ / t_
+                dm_ = 100 * m_ / t_
+                k5_htfAdx := 100 * k5_adX.feed(math.abs(dp_ - dm_) / (dp_ + dm_ == 0 ? 1.0 : dp_ + dm_))
+        k5_adPh := h_
+        k5_adPl := l_
+        k5_adPc := c_
+k5_f_multi(float h, float x, float c) =>
+    var array<int>   pB = array.new_int()
+    var array<float> pX = array.new_float()
+    var array<float> pA = array.new_float()
+    var bool  active = false
+    var int   la = -1
+    var float lx = na
+    var float ls = na
+    var float hiT = na
+    float lvl = na
+    float stp = na
+    hiT := math.max(nz(hiT, h), h)
+    if bar_index > 5 * k5_pivotBars + 3 and not na(k5_atrv) and k5_atrv > 0
+        bool piv = true
+        for k = 0 to 2 * k5_pivotBars
+            if k != k5_pivotBars and x[k] <= x[k5_pivotBars]
+                piv := false
+                break
+        if piv and k5_promAtr > 0
+            float m1 = h[k5_pivotBars + 1]
+            for k = k5_pivotBars + 1 to 4 * k5_pivotBars
+                m1 := math.max(m1, h[k])
+            float m2 = h
+            for k = 0 to k5_pivotBars
+                m2 := math.max(m2, h[k])
+            if math.min(m1, m2) - x[k5_pivotBars] < k5_promAtr * k5_atrv[k5_pivotBars]
+                piv := false
+        if piv
+            array.unshift(pB, bar_index - k5_pivotBars)
+            array.unshift(pX, x[k5_pivotBars])
+            array.unshift(pA, k5_atrv[k5_pivotBars])
+            if array.size(pB) > k5_maxPiv
+                array.pop(pB)
+                array.pop(pX)
+                array.pop(pA)
+            int n = array.size(pB)
+            int j = bar_index - k5_pivotBars
+            int bT = 0
+            int bA = -1
+            float bX = na
+            float bM = na
+            int bL = 0
+            if n > 1
+                for u = 1 to n - 1
+                    int a = array.get(pB, u)
+                    if j - a > 400
+                        break
+                    float xa = array.get(pX, u)
+                    for v = 0 to u - 1
+                        int b = array.get(pB, v)
+                        if b - a < k5_minSpan
+                            continue
+                        float m = (array.get(pX, v) - xa) / (b - a)
+                        float sa = m / k5_atrv[k5_pivotBars]
+                        if sa < k5_slopeMin or sa > k5_slopeMax
+                            continue
+                        int t = 0
+                        int lc = -1000000000
+                        for w = u to 0
+                            int p = array.get(pB, w)
+                            if math.abs(array.get(pX, w) - (xa + m * (p - a))) <= k5_tolAtr * array.get(pA, w) and p - lc >= k5_minGap
+                                t += 1
+                                lc := p
+                        int lt = math.max(lc, a)
+                        if t < k5_minTouch or not (t > bT or (t == bT and b > bL))
+                            continue
+                        bool ok = true
+                        for k = bar_index - a to 0
+                            if c[k] < xa + m * (bar_index - k - a) - k5_tolAtr * k5_atrv[k]
+                                ok := false
+                                break
+                        if ok
+                            bT := t
+                            bA := a
+                            bX := xa
+                            bM := m
+                            bL := lt
+            if bT >= k5_minTouch
+                active := true
+                la := bA
+                lx := bX
+                ls := bM
+                hiT := h
+                for k = bar_index - bL to 0
+                    hiT := math.max(hiT, h[k])
+        if active and c < lx + ls * (bar_index - la) - k5_breakAtr * k5_atrv
+            active := false
+            lvl := c
+            stp := hiT
+    [lvl, stp]
+[k5_sigS, k5_stpS] = k5_f_multi(A_h, A_l, A_c)
+[k5_sL_, k5_tL_] = k5_f_multi(-A_l, -A_h, -A_c)
+k5_sigL = -k5_sL_
+k5_stpL = -k5_tL_
+k5_ancL = bar_index
+k5_ancS = bar_index
+k5_okL = k5_useL and
+     (k5_sigL - k5_stpL) / k5_atrv >= k5_riskMin and (k5_sigL - k5_stpL) / k5_atrv <= k5_riskMax and
+     (k5_sigL - k5_stpL) / k5_atrv + 0.1 >= k5_minRisk and
+     k5_htfAdx >= k5_hAdxMin and (k5_hAdxMax == 0 or k5_htfAdx <= k5_hAdxMax)
+k5_okS = k5_useS and
+     (k5_stpS - k5_sigS) / k5_atrv >= k5_riskMin and (k5_stpS - k5_sigS) / k5_atrv <= k5_riskMax and
+     (k5_stpS - k5_sigS) / k5_atrv + 0.1 >= k5_minRisk and
+     k5_htfAdx >= k5_hAdxMin and (k5_hAdxMax == 0 or k5_htfAdx <= k5_hAdxMax)
+k5_rawL = k5_sigL
+k5_sigL := k5_okL ? k5_sigL : na
+k5_rawS = k5_sigS
+k5_sigS := k5_okS ? k5_sigS : na
+var KSub S5 = KSub.new("S5", 7.0, 0.33, 0.0, 1.5, int(math.floor(4320 / TF)), 12, st=Stat.new())
+k5_okBar = k5_f_inHours(k5_nyMin, k5_tradeHours)
+S5.kfill()
+S5.kmanage()
+k5_goL = k5_okBar and not na(k5_sigL) and k5_ancL != S5.usedL
+k5_goS = k5_okBar and not na(k5_sigS) and k5_ancS != S5.usedS
+if k5_goL
+    S5.usedL := k5_ancL
+if k5_goS
+    S5.usedS := k5_ancS
+if canTrade and (k5_goL or k5_goS) and S5.d == 0 and bar_index > S5.lastExit and k5_atrv > 0 and math.min(k5_slAtr * k5_atrv, k5_capPct * (A_c + ROFF) / 100) >= k5_minStopTk * TICK
+    S5.kopen(k5_goL ? 1 : -1, A_c, math.min(k5_slAtr * k5_atrv, k5_capPct * (A_c + ROFF) / 100), k5_atrv)
+
+// ================================================================ S6: ZS_60m_trendline_a (run kit, market entry at the close)
+k6_pvLeft = 10
+k6_pvRight = 3
+k6_minSpan = 5
+k6_maxSpan = 122
+k6_maxAge = 101
+k6_breakAtr = 0.0
+k6_atrLen = 14
+k6_useL = true
+k6_useS = true
+k6_tradeHours = "18:00-09:30"
+k6_xfVixMin = 15.0
+k6_slAtr = 4.0
+k6_capPct = 1.875
+k6_minStopTk = 12
+k6_tp1R = 1.5
+k6_fracPct = 33.0
+k6_lockR = 0.25
+k6_trailAtr = 16.0
+k6_maxHoldMin = 4320
+k6_riskUsd = 1000.0
+k6_showLabels = true
+k6_tick  = syminfo.mintick
+k6_pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+k6_atrv  = f_atrA(k6_atrLen)
+k6_f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+k6_f_inHours(int m, string w) =>
+    bool ok = true
+    if str.length(w) == 11
+        int a = k6_f_hm(str.substring(w, 0, 5))
+        int b = k6_f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+k6_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+k6_tfMin = int(timeframe.in_seconds() / 60)
+k6_f_next(int m) =>
+    int n = (m + k6_tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / k6_tfMin)) * k6_tfMin : n >= 860 and n < 1200 ? 1200 : n
+k6_f_stopTk(float p, int d) => d == 1 ? math.floor(p / k6_tick + 1e-9) * k6_tick : math.ceil(p / k6_tick - 1e-9) * k6_tick
+k6_f_rank(float x, int n) =>
+    int cnt = 0
+    int tot = 0
+    for i = 0 to n - 1
+        v = x[i]
+        if not na(v)
+            tot += 1
+            if v <= x
+                cnt += 1
+    tot >= 60 ? 100.0 * cnt / tot : na
+k6_f_ymd(int t, string tz) => year(t, tz) * 10000 + month(t, tz) * 100 + dayofmonth(t, tz)
+k6_sesYmd = k6_f_ymd(time + 21600000, "America/New_York")
+[k6_vxT0, k6_vxC0, k6_vxR0] = request.security("CBOE:VIX", "D", [time, close, k6_f_rank(close, 252)], lookahead = barmerge.lookahead_on)
+[k6_vxC1, k6_vxR1] = request.security("CBOE:VIX", "D", [close[1], k6_f_rank(close, 252)[1]], lookahead = barmerge.lookahead_on)
+bool k6_vxDone = k6_f_ymd(k6_vxT0 + 43200000, "America/Chicago") < k6_sesYmd
+k6_xfVix  = k6_vxDone ? k6_vxC0 : k6_vxC1
+k6_xfVixr = k6_vxDone ? k6_vxR0 : k6_vxR1
+k6_f_tline(float h, float l, float c) =>
+    var int   p1 = -1
+    var int   p2 = -1
+    var float x1 = na
+    var float x2 = na
+    var bool  live = false
+    float lvl = na
+    float stp = na
+    int   anc = -1
+    if bar_index > k6_pvLeft + k6_pvRight + 1
+        bool piv = true
+        for k = 0 to k6_pvLeft + k6_pvRight
+            if k != k6_pvRight and h[k] >= h[k6_pvRight]
+                piv := false
+                break
+        if piv
+            p1 := p2
+            x1 := x2
+            p2 := bar_index - k6_pvRight
+            x2 := h[k6_pvRight]
+            live := p1 >= 0 and p2 - p1 >= k6_minSpan and p2 - p1 <= k6_maxSpan and x2 < x1
+            if live
+                for k = bar_index - p1 - 1 to 1
+                    if bar_index - k != p2 and c[k] > x1 + (x2 - x1) / (p2 - p1) * (bar_index - k - p1)
+                        live := false
+                        break
+        if live and bar_index - p2 > k6_maxAge
+            live := false
+        if live and not na(k6_atrv)
+            float ln = x1 + (x2 - x1) / (p2 - p1) * (bar_index - p1)
+            if c > ln + k6_breakAtr * k6_atrv
+                float lo = l
+                for k = bar_index - p1 to 0
+                    lo := math.min(lo, l[k])
+                lvl := c
+                stp := lo
+                anc := p1
+            if c > ln
+                live := false
+    [lvl, stp, anc]
+[k6_sigL, k6_stpL, k6_ancL] = k6_f_tline(A_h, A_l, A_c)
+[k6_sS_, k6_tS_, k6_ancS] = k6_f_tline(-A_l, -A_h, -A_c)
+k6_sigS = -k6_sS_
+k6_stpS = -k6_tS_
+k6_okL = k6_useL and
+     k6_xfVix >= k6_xfVixMin
+k6_okS = k6_useS and
+     k6_xfVix >= k6_xfVixMin
+k6_rawL = k6_sigL
+k6_sigL := k6_okL ? k6_sigL : na
+k6_rawS = k6_sigS
+k6_sigS := k6_okS ? k6_sigS : na
+var KSub S6 = KSub.new("S6", 1.5, 0.33, 0.25, 16.0, int(math.floor(4320 / TF)), 3, st=Stat.new())
+k6_okBar = k6_f_inHours(k6_nyMin, k6_tradeHours)
+S6.kfill()
+S6.kmanage()
+k6_goL = k6_okBar and not na(k6_sigL) and k6_ancL != S6.usedL
+k6_goS = k6_okBar and not na(k6_sigS) and k6_ancS != S6.usedS
+if k6_goL
+    S6.usedL := k6_ancL
+if k6_goS
+    S6.usedS := k6_ancS
+if canTrade and (k6_goL or k6_goS) and S6.d == 0 and bar_index > S6.lastExit and k6_atrv > 0 and math.min(k6_slAtr * k6_atrv, k6_capPct * (A_c + ROFF) / 100) >= k6_minStopTk * TICK
+    S6.kopen(k6_goL ? 1 : -1, A_c, math.min(k6_slAtr * k6_atrv, k6_capPct * (A_c + ROFF) / 100), k6_atrv)
+
+// ================================================================ S7: ZS_60m_zoneline_bounce_a (run kit, market entry at the close)
+k7_pivotBars = 5
+k7_promAtr = 0.5
+k7_maxPiv = 16
+k7_minTouch = 3
+k7_minGap = 10
+k7_tolAtr = 0.15
+k7_slopeMin = 0.0
+k7_slopeMax = 0.5
+k7_needTrend = false
+k7_apprBars = 5
+k7_apprMax = 1.5
+k7_needLH = true
+k7_retestBars = 30
+k7_confirmB = 6
+k7_riskMin = 0.3
+k7_riskMax = 2.0
+k7_atrLen = 14
+k7_useL = true
+k7_useS = true
+k7_tradeHours = ""
+k7_minRisk = 0.5
+k7_slAtr = 3.0
+k7_capPct = 1.0
+k7_minStopTk = 16
+k7_tp1R = 2.0
+k7_fracPct = 100.0
+k7_lockR = 0.0
+k7_trailAtr = 0.0
+k7_maxHoldMin = 1440
+k7_riskUsd = 1000.0
+k7_showLabels = true
+k7_tick  = syminfo.mintick
+k7_pvUsd = syminfo.currency == "USX" ? syminfo.pointvalue / 100 : syminfo.pointvalue
+k7_atrv  = f_atrA(k7_atrLen)
+k7_f_hm(string s) => int(str.tonumber(str.substring(s, 0, 2))) * 60 + int(str.tonumber(str.substring(s, 3, 5)))
+k7_f_inHours(int m, string w) =>
+    bool ok = true
+    if str.length(w) == 11
+        int a = k7_f_hm(str.substring(w, 0, 5))
+        int b = k7_f_hm(str.substring(w, 6, 11))
+        ok := a <= b ? m >= a and m < b : m >= a or m < b
+    ok
+k7_nyMin = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+k7_tfMin = int(timeframe.in_seconds() / 60)
+k7_f_next(int m) =>
+    int n = (m + k7_tfMin) % 1440
+    n >= 525 and n < 570 ? int(math.floor(570 / k7_tfMin)) * k7_tfMin : n >= 860 and n < 1200 ? 1200 : n
+k7_f_stopTk(float p, int d) => d == 1 ? math.floor(p / k7_tick + 1e-9) * k7_tick : math.ceil(p / k7_tick - 1e-9) * k7_tick
+k7_f_zone(float o, float h, float x, float c) =>
+    var array<int>   pB = array.new_int()
+    var array<float> pX = array.new_float()
+    var array<float> pA = array.new_float()
+    var bool  active = false
+    var int   la = -1
+    var float lx = na
+    var float ls = na
+    var int   lastT = 0
+    var float ph1 = na
+    var float ph2 = na
+    var int   state = 0
+    var int   tb = 0
+    var int   rbar = 0
+    var float rhi = na
+    var float rlo = na
+    float eb = na
+    float sb = na
+    float er = na
+    float sr = na
+    if bar_index > 5 * k7_pivotBars + 3 and not na(k7_atrv) and k7_atrv > 0
+        bool ish = true
+        for k = 0 to 2 * k7_pivotBars
+            if k != k7_pivotBars and h[k] >= h[k7_pivotBars]
+                ish := false
+                break
+        if ish
+            ph2 := ph1
+            ph1 := h[k7_pivotBars]
+        bool piv = true
+        for k = 0 to 2 * k7_pivotBars
+            if k != k7_pivotBars and x[k] <= x[k7_pivotBars]
+                piv := false
+                break
+        if piv and k7_promAtr > 0
+            float m1 = h[k7_pivotBars + 1]
+            for k = k7_pivotBars + 1 to 4 * k7_pivotBars
+                m1 := math.max(m1, h[k])
+            float m2 = h
+            for k = 0 to k7_pivotBars
+                m2 := math.max(m2, h[k])
+            if math.min(m1, m2) - x[k7_pivotBars] < k7_promAtr * k7_atrv[k7_pivotBars]
+                piv := false
+        if piv
+            array.unshift(pB, bar_index - k7_pivotBars)
+            array.unshift(pX, x[k7_pivotBars])
+            array.unshift(pA, k7_atrv[k7_pivotBars])
+            if array.size(pB) > k7_maxPiv
+                array.pop(pB)
+                array.pop(pX)
+                array.pop(pA)
+            int n = array.size(pB)
+            int j = bar_index - k7_pivotBars
+            int bT = 0
+            int bA = -1
+            float bX = na
+            float bM = na
+            int bL = 0
+            if n > 1 and state == 0
+                for u = 1 to n - 1
+                    int a = array.get(pB, u)
+                    if j - a > 500
+                        break
+                    float xa = array.get(pX, u)
+                    for v = 0 to u - 1
+                        int b = array.get(pB, v)
+                        if b - a < k7_minGap
+                            continue
+                        float m = (array.get(pX, v) - xa) / (b - a)
+                        float sa = m / k7_atrv[k7_pivotBars]
+                        if sa < k7_slopeMin or sa > k7_slopeMax
+                            continue
+                        int t = 0
+                        int lc = -1000000000
+                        for w = u to 0
+                            int p = array.get(pB, w)
+                            if math.abs(array.get(pX, w) - (xa + m * (p - a))) <= k7_tolAtr * array.get(pA, w) and p - lc >= k7_minGap
+                                t += 1
+                                lc := p
+                        int lt = math.max(lc, a)
+                        if t < k7_minTouch or not (t > bT or (t == bT and lt > bL))
+                            continue
+                        bool ok = true
+                        for k = bar_index - a to 0
+                            if c[k] < xa + m * (bar_index - k - a) - k7_tolAtr * k7_atrv[k]
+                                ok := false
+                                break
+                        if ok
+                            bT := t
+                            bA := a
+                            bX := xa
+                            bM := m
+                            bL := lt
+            if bT >= k7_minTouch
+                active := true
+                la := bA
+                lx := bX
+                ls := bM
+                lastT := bL
+        if la >= 0
+            float ln = lx + ls * (bar_index - la)
+            float z = k7_tolAtr * k7_atrv
+            if state == 1
+                if bar_index - tb > k7_retestBars or c > ln + z
+                    state := 0
+                else if h >= ln - z
+                    state := 2
+                    rbar := bar_index
+                    rhi := h
+                    rlo := x
+            else if state == 2
+                if h > rhi
+                    rhi := h
+                    rlo := x
+                if c > ln + z or bar_index - rbar > k7_confirmB
+                    state := 0
+                else if c < rlo
+                    er := c
+                    sr := rhi
+                    state := 0
+            else if active
+                if c < ln - z
+                    active := false
+                    if not k7_needLH or ph1 < ph2
+                        state := 1
+                        tb := bar_index
+                else if bar_index > lastT + 3 and x <= ln + z and c > ln and c > o
+                    if (not k7_needTrend or ph1 > ph2) and (k7_apprMax <= 0 or c[k7_apprBars] - x <= k7_apprMax * k7_atrv)
+                        eb := c
+                        sb := math.min(x, ln - z)
+                        lastT := bar_index
+    [eb, sb, er, sr]
+[k7_nEb, k7_nSb, k7_nEr, k7_nSr] = k7_f_zone(A_o, A_h, A_l, A_c)
+[k7_fEb, k7_fSb, k7_fEr, k7_fSr] = k7_f_zone(-A_o, -A_l, -A_h, -A_c)
+k7_sigL = k7_nEb
+k7_stpL = k7_nSb
+k7_sigS = -k7_fEb
+k7_stpS = -k7_fSb
+k7_ancL = bar_index
+k7_ancS = bar_index
+k7_okL = k7_useL and
+     (k7_sigL - k7_stpL) / k7_atrv >= k7_riskMin and (k7_sigL - k7_stpL) / k7_atrv <= k7_riskMax and
+     (k7_sigL - k7_stpL) / k7_atrv + 0.1 >= k7_minRisk
+k7_okS = k7_useS and
+     (k7_stpS - k7_sigS) / k7_atrv >= k7_riskMin and (k7_stpS - k7_sigS) / k7_atrv <= k7_riskMax and
+     (k7_stpS - k7_sigS) / k7_atrv + 0.1 >= k7_minRisk
+k7_rawL = k7_sigL
+k7_sigL := k7_okL ? k7_sigL : na
+k7_rawS = k7_sigS
+k7_sigS := k7_okS ? k7_sigS : na
+var KSub S7 = KSub.new("S7", 2.0, 1.0, 0.0, 0.0, int(math.floor(1440 / TF)), 6, st=Stat.new())
+k7_okBar = k7_f_inHours(k7_nyMin, k7_tradeHours)
+S7.kfill()
+S7.kmanage()
+k7_goL = k7_okBar and not na(k7_sigL) and k7_ancL != S7.usedL
+k7_goS = k7_okBar and not na(k7_sigS) and k7_ancS != S7.usedS
+if k7_goL
+    S7.usedL := k7_ancL
+if k7_goS
+    S7.usedS := k7_ancS
+if canTrade and (k7_goL or k7_goS) and S7.d == 0 and bar_index > S7.lastExit and k7_atrv > 0 and math.min(k7_slAtr * k7_atrv, k7_capPct * (A_c + ROFF) / 100) >= k7_minStopTk * TICK
+    S7.kopen(k7_goL ? 1 : -1, A_c, math.min(k7_slAtr * k7_atrv, k7_capPct * (A_c + ROFF) / 100), k7_atrv)
+plot(S1.st.net, "S1 net $", display=display.data_window)
+plot(S1.st.n, "S1 trades", display=display.data_window)
+plot(S2.st.net, "S2 net $", display=display.data_window)
+plot(S2.st.n, "S2 trades", display=display.data_window)
+plot(S3.st.net, "S3 net $", display=display.data_window)
+plot(S3.st.n, "S3 trades", display=display.data_window)
+plot(S4.st.net, "S4 net $", display=display.data_window)
+plot(S4.st.n, "S4 trades", display=display.data_window)
+plot(S5.st.net, "S5 net $", display=display.data_window)
+plot(S5.st.n, "S5 trades", display=display.data_window)
+plot(S6.st.net, "S6 net $", display=display.data_window)
+plot(S6.st.n, "S6 trades", display=display.data_window)
+plot(S7.st.net, "S7 net $", display=display.data_window)
+plot(S7.st.n, "S7 trades", display=display.data_window)
+
+// ---------------------------------------------------------------- results as data (Data Window), for checks
+plot(ALL.net, "Combined net $", display=display.data_window)
+plot(ALL.n, "Combined trades", display=display.data_window)
+plot(ALL.dd, "Combined max DD $", display=display.data_window)
+var int T0 = time
+plot(T0, "First bar time", display=display.data_window)
+// ---------------------------------------------------------------- table
+if barstate.islastconfirmedhistory or barstate.isrealtime
+    var table tb = table.new(position.top_right, 8, 7 + 3, bgcolor=color.new(color.black, 15), border_width=1)
+    table.cell(tb, 0, 0, "ZS_60m_combined_strategy", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 0, tfOk ? "TF OK" : "USE 60m", text_color=tfOk ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 2, 0, "Trades", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 3, 0, "Win %", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 4, 0, "Net $", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 5, 0, "Max DD $", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 6, 0, "Net/DD", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 7, 0, "Now", text_color=color.silver, text_size=size.small)
+    table.cell(tb, 0, 1, "S1", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 1, "ZS_60m_donchian_400-800", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 1, str.tostring(S1.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 1, str.tostring(100.0 * S1.st.w / math.max(S1.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 1, str.tostring(S1.st.net, "#,##0"), text_color=S1.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 1, str.tostring(S1.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 1, S1.st.dd > 0 ? str.tostring(S1.st.net / S1.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 1, S1.d == 1 ? "LONG" : S1.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 2, "S2", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 2, "ZS_60m_stflip_400-800", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 2, str.tostring(S2.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 2, str.tostring(100.0 * S2.st.w / math.max(S2.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 2, str.tostring(S2.st.net, "#,##0"), text_color=S2.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 2, str.tostring(S2.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 2, S2.st.dd > 0 ? str.tostring(S2.st.net / S2.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 2, S2.d == 1 ? "LONG" : S2.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 3, "S3", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 3, "ZS_60m_dip_a", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 3, str.tostring(S3.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 3, str.tostring(100.0 * S3.st.w / math.max(S3.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 3, str.tostring(S3.st.net, "#,##0"), text_color=S3.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 3, str.tostring(S3.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 3, S3.st.dd > 0 ? str.tostring(S3.st.net / S3.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 3, S3.d == 1 ? "LONG" : S3.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 4, "S4", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 4, "ZS_60m_ema_cross_a", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 4, str.tostring(S4.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 4, str.tostring(100.0 * S4.st.w / math.max(S4.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 4, str.tostring(S4.st.net, "#,##0"), text_color=S4.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 4, str.tostring(S4.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 4, S4.st.dd > 0 ? str.tostring(S4.st.net / S4.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 4, S4.d == 1 ? "LONG" : S4.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 5, "S5", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 5, "ZS_60m_multitouch_a", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 5, str.tostring(S5.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 5, str.tostring(100.0 * S5.st.w / math.max(S5.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 5, str.tostring(S5.st.net, "#,##0"), text_color=S5.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 5, str.tostring(S5.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 5, S5.st.dd > 0 ? str.tostring(S5.st.net / S5.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 5, S5.d == 1 ? "LONG" : S5.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 6, "S6", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 6, "ZS_60m_trendline_a", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 6, str.tostring(S6.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 6, str.tostring(100.0 * S6.st.w / math.max(S6.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 6, str.tostring(S6.st.net, "#,##0"), text_color=S6.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 6, str.tostring(S6.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 6, S6.st.dd > 0 ? str.tostring(S6.st.net / S6.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 6, S6.d == 1 ? "LONG" : S6.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 7, "S7", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 7, "ZS_60m_zoneline_bounce_a", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 7, str.tostring(S7.st.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 7, str.tostring(100.0 * S7.st.w / math.max(S7.st.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 7, str.tostring(S7.st.net, "#,##0"), text_color=S7.st.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 7, str.tostring(S7.st.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 7, S7.st.dd > 0 ? str.tostring(S7.st.net / S7.st.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 7, S7.d == 1 ? "LONG" : S7.d == -1 ? "SHORT" : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 0, 8, "ALL", text_color=color.white, text_size=size.small)
+    table.cell(tb, 1, 8, "combined", text_color=color.white, text_size=size.small)
+    table.cell(tb, 2, 8, str.tostring(ALL.n), text_color=color.white, text_size=size.small)
+    table.cell(tb, 3, 8, str.tostring(100.0 * ALL.w / math.max(ALL.n, 1), "0.0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 4, 8, str.tostring(ALL.net, "#,##0"), text_color=ALL.net >= 0 ? color.lime : color.red, text_size=size.small)
+    table.cell(tb, 5, 8, str.tostring(ALL.dd, "#,##0"), text_color=color.white, text_size=size.small)
+    table.cell(tb, 6, 8, ALL.dd > 0 ? str.tostring(ALL.net / ALL.dd, "0.00") : "-", text_color=color.white, text_size=size.small)
+    table.cell(tb, 7, 8, "", text_color=color.white, text_size=size.small)
+
+
+// ---------------------------------------------------------------- real orders (strategy version, ONE net position)
+// The virtual subs above decide. Their stop / target / entry orders for the next bar go to TradingView's broker, and
+// the net position is checked against the sum of the subs every bar (a difference is fixed at the next open).
+// Opposite subs NET OUT here, so the Strategy Tester shows the netted account; the table keeps the subs' own results.
+var int TS0 = time
+if time - TS0 > 5 * 86400000 and tfOk
+    strategy.cancel_all()
+    float want = S1.gwant() + S2.gwant() + S3.kwant() + S4.kwant() + S5.kwant() + S6.kwant() + S7.kwant()
+    float diff = want - strategy.position_size
+    if math.abs(diff) > 0.5
+        strategy.order("net fix", diff > 0 ? strategy.long : strategy.short, qty=math.abs(diff))
+    S1.gplace()
+    S2.gplace()
+    S3.kplace()
+    S4.kplace()
+    S5.kplace()
+    S6.kplace()
+    S7.kplace()
