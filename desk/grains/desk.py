@@ -34,7 +34,7 @@ from desk.grains.runner import Broker, Runner
 from desk.grains.series import GrainBook
 from desk.grains.sessions import is_open, last_boundary
 from desk.grains.worker import Worker
-from desk.hub import Hub
+from desk.hub import SharedHub as Hub
 from desk.settings import DATA, ROOT
 from desk.store import read_json, write_json
 
@@ -70,7 +70,7 @@ class HubBroker(Broker):
 
     def _key(self, r: Runner, what: str) -> str:
         self.n += 1
-        return self.d.hub.order_key(f"g_{r.id}_{what}_{int(time.time())}_{self.n}")
+        return self.d.hub.order_key(f"{self.d.KEY}_{r.id}_{what}_{int(time.time())}_{self.n}")
 
     def price(self, r: Runner) -> Optional[float]:
         return self.d.price(r.inst)
@@ -209,6 +209,16 @@ class HubBroker(Broker):
 
 
 class GrainDesk:
+    # what another desk built on this one changes (desk/meanrev/desk.py)
+    KEY, SUFFIX, TITLE, LOG = "g", "_grains", "Grains", "desk.grains"
+    MINUTELY = ("grains",)            # engines that manage an open trade every minute, not only at the bar close
+    WORDS = None                                       # the panel's titles (None: "combined strategies")
+    USES_VIX = True
+
+    @staticmethod
+    def files() -> tuple:             # state folder, config, fills, deployment list
+        return DIR, CONFIG, FILLS, DEPLOYED
+
     TICK = 2.0
     GRACE = 8.0                       # seconds after a bar's end to wait for its last minute
     SERIES_CONFIRM, SERIES_CONFIRM_BACK = Engine.SERIES_CONFIRM, Engine.SERIES_CONFIRM_BACK
@@ -216,19 +226,20 @@ class GrainDesk:
 
     def __init__(self, engine, workers: bool = True):
         self.s = s = engine.s
-        self.hub = Hub(s.hub_url, s.hub_api_key, f"{s.algo_id}_grains", s.account_id)
+        self.hub = Hub(s.hub_url, s.hub_api_key, f"{s.algo_id}{self.SUFFIX}", s.account_id)
         self.lock = threading.RLock()
-        DIR.mkdir(parents=True, exist_ok=True)
-        self.groups: List[dict] = json.loads(DEPLOYED.read_text(encoding="utf-8"))["groups"]
-        self.cfg = read_json(CONFIG, {})
+        self.dir, self.config, self.fills_file, deployed = self.files()
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.groups: List[dict] = json.loads(deployed.read_text(encoding="utf-8"))["groups"]
+        self.cfg = read_json(self.config, {})
         self.cfg = dict(groups=self.cfg.get("groups") or {}, subs=self.cfg.get("subs") or {})
         self.books: Dict[str, GrainBook] = {}
         self.warming: List[str] = []
         self.problems: Dict[str, str] = {}
-        self.stops: Dict[str, Optional[dict]] = {k: v and dict(v, moved=0.0, polled=0.0) for k, v in read_json(DIR / "stops.json", {}).items()}
-        self.fills = analysis.read_fills(FILLS)
+        self.stops: Dict[str, Optional[dict]] = {k: v and dict(v, moved=0.0, polled=0.0) for k, v in read_json(self.dir / "stops.json", {}).items()}
+        self.fills = analysis.read_fills(self.fills_file)
         self.broker = HubBroker(self)
-        st = read_json(DIR / "runners.json", {})
+        st = read_json(self.dir / "runners.json", {})
         self.runners: Dict[str, Runner] = {}
         self.group_of: Dict[str, dict] = {}
         for g in self.groups:
@@ -238,7 +249,7 @@ class GrainDesk:
         self.orphans = [k for k, v in st.items() if k not in self.runners and v.get("pos")]
         self.px: Dict[int, float] = {}                               # con_id -> live price
         self.contracts: Dict[str, tuple] = {}; self._month_tried: Dict[tuple, float] = {}
-        self.month_ids: Dict[str, int] = read_json(DIR / "contracts.json", {})       # "ZS 202703" -> con_id: looked up at IBKR once, ever
+        self.month_ids: Dict[str, int] = read_json(self.dir / "contracts.json", {})       # "ZS 202703" -> con_id: looked up at IBKR once, ever
         self._retry: Dict[str, tuple] = {}                           # market -> (failed warm-ups, not before)
         self.deps: dict = {}; self._shared: dict = {}
         self.vix_ok, self.vix_date = True, None
@@ -254,6 +265,19 @@ class GrainDesk:
         self.running, self.last_cycle, self._last_save = False, None, ""
         self.events: List[dict] = []
         self._apply()
+        if hasattr(engine, "siblings"):
+            engine.siblings.append(self)                             # its broker check counts what this desk holds
+
+    def held_on(self, con_id: int, account: Optional[str] = None) -> int:
+        """contracts this desk holds on con_id: IBKR shows one net position for every page together"""
+        if self.s.dry_run or (account and str(account) != str(self.hub.account_id)):
+            return 0
+        return sum(int(r.st["pos"]) for r in self.runners.values()
+                   if r.st["pos"] and int(self.month_ids.get(f"{r.inst} {r.st['expiry']}") or 0) == int(con_id))
+
+    def roll_symbols(self) -> set:
+        """markets whose contract month comes from the engine's daily volume rule"""
+        return set()
 
     # ------------------------------------------------------------------ config
     def _apply(self):
@@ -268,23 +292,24 @@ class GrainDesk:
         return any(k.startswith("xf_vix") and v is not None for k, v in (r.sub["y"].get("pattern_settings") or {}).items())
 
     def risk(self, sid: str) -> float:
-        return float(self.cfg["groups"].get(self.group_of[sid]["id"], {}).get("risk_usd") or 1000.0)
+        g = self.group_of[sid]
+        return float(self.cfg["groups"].get(g["id"], {}).get("risk_usd") or g.get("risk_usd") or 1000.0)
 
     def save(self):
         blob = dict(runners={k: r.st for k, r in self.runners.items()}, stops=self.stops)
         text = json.dumps(blob, sort_keys=True, default=str)
         if text != self._last_save:
-            write_json(DIR / "runners.json", blob["runners"]); write_json(DIR / "stops.json", self.stops)
+            write_json(self.dir / "runners.json", blob["runners"]); write_json(self.dir / "stops.json", self.stops)
             self._last_save = text
 
     def event(self, text: str, level: str = "info"):
         self.events = (self.events + [dict(t=now_ny().isoformat(timespec="seconds"), text=text, level=level)])[-100:]
-        getattr(log, "warning" if level != "info" else "info")(text)
+        getattr(logging.getLogger(self.LOG), "warning" if level != "info" else "info")(text)
 
     def _on_fill(self, r: Runner, f: dict):
         rec = dict(f, sub=r.id, group=r.group["id"], inst=r.inst)
         self.fills.append(rec)
-        with open(FILLS, "a", encoding="utf-8") as fh:
+        with open(self.fills_file, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")
         self.event(f"{r.id}: {f['qty']:+d} {r.inst} @ {f['px']} ({f['why']}), holding {f['pos']:+d}" + (f", P&L ${f['real']:,.0f}" if f["real"] else ""))
 
@@ -301,7 +326,7 @@ class GrainDesk:
         self._month_tried[key] = time.monotonic()
         cid = self.hub.qualify(mkts.get(sym).contract(expiry), attempts=2)
         if cid:
-            self.month_ids[key] = int(cid); write_json(DIR / "contracts.json", self.month_ids)
+            self.month_ids[key] = int(cid); write_json(self.dir / "contracts.json", self.month_ids)
         else:
             log.warning(f"[{sym}] {mkts.label(sym, expiry)}: contract not found ({self.hub.last_error})")
         return cid
@@ -387,6 +412,10 @@ class GrainDesk:
             self._apply()
 
     # ------------------------------------------------------------------ warm-up (one market after the other: IBKR pacing)
+    def _new_book(self, sym: str) -> GrainBook:
+        m = mkts.get(sym)
+        return GrainBook(sym, m.exchange, self.front(sym), m.tick)
+
     def _want_book(self, sym: str):
         if sym not in self.books and sym not in self.warming:
             self.warming.append(sym)
@@ -401,11 +430,11 @@ class GrainDesk:
             ok = False
             try:
                 self._month_id(sym, self.front(sym))
-                m = mkts.get(sym); book = GrainBook(sym, m.exchange, self.front(sym), m.tick); ok = book.warmup(self.hub)
+                book = self._new_book(sym); ok = book.warmup(self.hub)
                 self.problems[sym] = "" if ok else book.problem
             except Exception:  # noqa: BLE001
                 self.problems[sym] = "warm-up failed - see the log"
-                log.error(f"[grains {sym}] warm-up failed:\n" + traceback.format_exc())
+                log.error(f"[{self.TITLE} {sym}] warm-up failed:\n" + traceback.format_exc())
             with self.lock:
                 self.warming.remove(sym)
                 if ok:
@@ -423,7 +452,8 @@ class GrainDesk:
         if self.orphans:
             self.event(f"open trades of strategies that are not deployed any more: {', '.join(self.orphans)} - close them at IBKR", "warn")
         for fn, name in ((self._vix_loop, "vix"), (self._warm_loop, "warm"), (self._run, "run")):
-            threading.Thread(target=fn, name=f"grains-{name}", daemon=True).start()
+            if name != "vix" or self.USES_VIX:
+                threading.Thread(target=fn, name=f"{self.TITLE.lower().replace(' ', '')}-{name}", daemon=True).start()
 
     def stop(self):
         self.running = False
@@ -440,7 +470,7 @@ class GrainDesk:
             try:
                 self.cycle()
             except Exception:  # noqa: BLE001
-                log.error("grains cycle failed:\n" + traceback.format_exc())
+                log.error(f"{self.TITLE} cycle failed:\n" + traceback.format_exc())
             time.sleep(max(0.2, self.TICK - (time.monotonic() - t0)))
 
     def cycle(self, now: Optional[dt.datetime] = None):
@@ -543,7 +573,7 @@ class GrainDesk:
                     self._asked[r.id] = b; r.st["entries"], r.st["next"] = [], None      # the desk was off at that close: wait for the next one
                     continue
                 jobs.setdefault((eng, b), []).append((r, True)); self._asked[r.id] = b
-            elif eng == "grains" and r.st["pos"] and minute > last and is_open(sym, minute - MINUTE) and ready(minute):
+            elif eng in self.MINUTELY and r.st["pos"] and minute > last and is_open(sym, minute - MINUTE) and ready(minute):
                 jobs.setdefault((eng, minute), []).append((r, False)); self._asked[r.id] = minute
         for (eng, asof), lst in jobs.items():
             w = self._worker(eng, sym, book)
@@ -619,7 +649,7 @@ class GrainDesk:
                     self._switched(self.runners[sid])
             held = sum(1 for s in g["subs"] if self.runners[s["id"]].st["pos"])
             self.event(f"{g['name']} switched {'on' if on else 'off'}" + (f" - its {held} open trade(s) finish by their own rules" if held and not on else ""))
-            write_json(CONFIG, self.cfg); self.save()
+            write_json(self.config, self.cfg); self.save()
 
     def set_all(self, on: bool):
         for g in self.groups:
@@ -633,13 +663,13 @@ class GrainDesk:
             if r.on != was:
                 self._switched(r)
             self.event(f"{sid} switched {'on' if on else 'off'} inside {r.group['name']}")
-            write_json(CONFIG, self.cfg); self.save()
+            write_json(self.config, self.cfg); self.save()
 
     def set_risk(self, gid: str, usd: Optional[float]):
         self._group(gid)
         with self.lock:
             self.cfg["groups"].setdefault(gid, {})["risk_usd"] = float(usd) if usd else None
-            write_json(CONFIG, self.cfg)
+            write_json(self.config, self.cfg)
 
     def close(self, gid: str):
         """switch it off and close every open trade in it at market"""
@@ -680,13 +710,13 @@ class GrainDesk:
                     r = self.runners[x["id"]]; st = r.st
                     if st["pos"]:
                         net[g["inst"]] = net.get(g["inst"], 0) + st["pos"]
-                    subs.append(dict(id=x["id"], tag=x["tag"], direction=x["direction"], on=r.on, blocked="VIX data is old" if r.on and not self.vix_ok and self._uses_vix(r) else self.late.get(g["inst"], "") if r.on else "", pos=st["pos"], avg=st["avg"],
+                    subs.append(dict(id=x["id"], tag=x["tag"], tf=r.tf, qty_max=x.get("max_qty"), direction=x["direction"], on=r.on, blocked="VIX data is old" if r.on and not self.vix_ok and self._uses_vix(r) else self.late.get(g["inst"], "") if r.on else "", pos=st["pos"], avg=st["avg"],
                                      stop=st["stop"], at_ibkr=self.broker.has_stop(r), exits=st["exits"], entries=st["entries"], next_open=st["next"],
                                      book=(st["book"] or {}).get("pos") if st["book"] else 0, note=st["note"], asof=st["asof"], pl=self._open_pl(r),
                                      real=round(tot.get(x["id"], 0.0), 2), today=round(day.get(x["id"], 0.0), 2), off=bool(self.cfg["subs"].get(x["id"], {}).get("off"))))
                 c = self.cfg["groups"].get(g["id"], {}); pls = [s["pl"] for s in subs if s["pl"] is not None]
                 rows.append(dict(id=g["id"], name=g["name"], family=g["family"], inst=g["inst"], tf=g["tf"], pine=g["pine"], enabled=bool(c.get("enabled")),
-                                 risk_usd=c.get("risk_usd"), pl=sum(pls) if pls else None, real=round(sum(s["real"] for s in subs), 2),
+                                 risk_usd=c.get("risk_usd"), risk_default=g.get("risk_usd") or 1000, pl=sum(pls) if pls else None, real=round(sum(s["real"] for s in subs), 2),
                                  today=round(sum(s["today"] for s in subs), 2), subs=subs, ref=g["ref"]))
             books = {}
             for s in sorted({g["inst"] for g in self.groups}):
@@ -700,4 +730,4 @@ class GrainDesk:
         with self.lock:
             op = {k: self._open_pl(r) for k, r in self.runners.items() if r.st["pos"]}
             on = {k: r.st["enabled_at"] for k, r in self.runners.items()}
-            return analysis.report(list(self.fills), self.groups, scope, days, now_ny(), op, on)
+            return analysis.report(list(self.fills), self.groups, scope, days, now_ny(), op, on, self.WORDS)

@@ -58,7 +58,7 @@ class Runner:
 
     def __init__(self, sub: dict, group: dict, broker: Broker, state: dict, pv: float = 1.0, on_fill=None):
         self.sub, self.group, self.id = sub, group, sub["id"]
-        self.inst, self.tf = group["inst"], int(group["tf"])
+        self.inst, self.tf = group["inst"], int(sub.get("tf") or group["tf"])
         self.broker, self.on_fill, self.pv, self.enabled = broker, on_fill, pv, False
         self.st = state
         for k, v in DEFAULTS.items():

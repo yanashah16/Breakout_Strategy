@@ -38,7 +38,7 @@ def main():
     log.info(f"Pattern Desk starting - account {s.account_id}, hub {s.hub_url}, page http://{s.host}:{s.port}"
              + (" - DRY RUN (no orders are sent)" if s.dry_run else " - LIVE ORDERS"))
     reason = "normal stop"
-    stocks = engine = stockpat = premium = grains = None
+    stocks = engine = stockpat = premium = grains = meanrev = None
     try:
         from desk.engine import Engine
         from desk.web.api import build
@@ -74,9 +74,14 @@ def main():
         grains.start()
         log.info(f"Grains: {len(grains.groups)} combined strategies ({len(grains.runners)} sub-strategies), "
                  f"{sum(1 for g in grains.cfg['groups'].values() if g.get('enabled'))} switched on")
+        from desk.meanrev.desk import MeanRevDesk
+        meanrev = MeanRevDesk(engine)
+        meanrev.start()
+        log.info(f"Mean Reversion: {len(meanrev.groups)} markets ({len(meanrev.runners)} strategies), "
+                 f"{sum(1 for g in meanrev.cfg['groups'].values() if g.get('enabled'))} switched on")
         logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat,
                                  premium=premium)
-        app = build(engine, stocks, stockpat, premium, grains)
+        app = build(engine, stocks, stockpat, premium, grains, meanrev)
         uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
     except KeyboardInterrupt:
         reason = "stopped by Ctrl+C / signal"
@@ -89,6 +94,8 @@ def main():
         raise
     finally:
         try:
+            if meanrev is not None:
+                meanrev.stop()
             if grains is not None:
                 grains.stop()
             if premium is not None:

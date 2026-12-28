@@ -1,0 +1,4 @@
+# copied from C:\Users\bossa\Desktop\data\nq_wae_backtest\mean_reversion
+56f0b3a057a0748f  mr_engine.py
+f916f96bfe935dfc  intraday_strategy.py
+28ab5328ff2234ee  video_strategy.py

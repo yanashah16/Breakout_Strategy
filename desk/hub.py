@@ -6,7 +6,9 @@ Every call returns None on a transport / server failure, so callers can tell
 """
 from __future__ import annotations
 
+import datetime as dt
 import logging
+import threading
 import time
 from typing import Dict, List, Optional
 
@@ -124,8 +126,14 @@ class Hub:
         return self.ok(res) and res.get("status") == "subscribed"
 
     def bars(self, symbol: str) -> Optional[dict]:
+        t = time.time()
         res = self._call("GET", f"/bars/{requests.utils.quote(symbol)}", timeout=10, quiet404=True)
-        return res if self.ok(res) else None
+        res = res if self.ok(res) else None
+        if res:
+            Hub._bars_seen[(self.url, symbol)] = (t, res)      # SharedHub: another desk needs no request of its own
+        return res
+
+    _bars_seen: dict = {}                       # (hub, symbol) -> (when asked, answer), all desks of this process
 
     def history(self, symbol: str, exchange: str, bar_size: str, duration: str, sec_type: str = "FUT",
                 use_rth: bool = False, trading_class: Optional[str] = None) -> Optional[list]:
@@ -321,3 +329,46 @@ class Hub:
         can trade. None = the hub could not say (never read that as "no accounts")."""
         res = self._call("GET", "/accounts", timeout=20)
         return res if self.ok(res) else None
+
+
+class SharedHub(Hub):
+    """The hub client of the Grains and Mean Reversion desks: market data another desk of this process has already
+    fetched is not asked for again.
+      bars            the answer any desk got in this same minute, once it holds the minute that just ended
+      month_history   the same history request is sent once per HISTORY_KEEP seconds; a second desk waits for the first"""
+    HISTORY_KEEP = 900.0
+    _history: dict = {}
+    _locks: dict = {}
+    _guard = threading.Lock()
+
+    def bars(self, symbol: str) -> Optional[dict]:
+        t, res = Hub._bars_seen.get((self.url, symbol), (0.0, None))
+        now = time.time()
+        if res and int(t // 60) == int(now // 60) and self._has_minute(res, int(now // 60) * 60 - 60):
+            return res
+        return super().bars(symbol)
+
+    @staticmethod
+    def _has_minute(res: dict, epoch: int) -> bool:
+        try:
+            last = dt.datetime.fromisoformat(str(res["bars"][-1]["time"]).replace("Z", "+00:00"))
+            last = last if last.tzinfo else last.replace(tzinfo=dt.timezone.utc)
+            return last.timestamp() >= epoch
+        except (KeyError, IndexError, ValueError):
+            return False
+
+    def month_history(self, symbol: str, exchange: str, bar_size: str, duration: str,
+                      expiry: str, trading_class: Optional[str] = None) -> Optional[dict]:
+        key = (self.url, symbol, exchange, bar_size, duration, expiry, trading_class)
+        with SharedHub._guard:
+            lock = SharedHub._locks.setdefault(key, threading.Lock())
+        with lock:
+            t, res = SharedHub._history.get(key, (-1e9, None))
+            if res and time.monotonic() - t < self.HISTORY_KEEP:
+                return res
+            res = super().month_history(symbol, exchange, bar_size, duration, expiry, trading_class)
+            if res and res.get("bars"):
+                for k in [k for k, v in SharedHub._history.items() if time.monotonic() - v[0] > self.HISTORY_KEEP]:
+                    SharedHub._history.pop(k, None)
+                SharedHub._history[key] = (time.monotonic(), res)
+            return res

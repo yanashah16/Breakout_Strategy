@@ -1,0 +1,54 @@
+/* Grains, Mean Reversion and Stock Patterns pages: the strategy list with groups and the performance panel */
+.gr-data { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.gr-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#gr-pick { max-width: 210px; height: 34px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.gr-card + .gr-card { border-top: 1px solid var(--line); }
+.gr-row { display: grid; grid-template-columns: auto minmax(200px, 1fr) auto minmax(330px, auto) auto; gap: 14px; align-items: center; border: 0; }
+.gr-name, .gr-link { background: none; border: 0; padding: 4px 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.gr-name .nm { font-weight: 600; }
+.gr-name .gr-status { display: block; margin-top: 2px; }
+.gr-link { font-size: 13px; overflow-wrap: anywhere; }
+.gr-link:hover, .gr-name:hover .nm { color: var(--accent); }
+.gr-row .c-risk input { width: 84px; }
+.gr-pl { font-size: 13px; text-align: right; }
+.gr-pl .num { margin-right: 8px; }
+.gr-subs { padding: 4px 16px 12px 62px; }
+.gr-sub-row { display: grid; grid-template-columns: auto minmax(180px, 280px) 1fr auto; gap: 12px; align-items: center; padding: 5px 0; font-size: 13px; }
+.gr-sub { font-size: 12px; color: var(--muted); }
+.gr-warn { color: var(--warn); font-size: 12px; }
+.gr-events { font-size: 12px; max-height: 220px; overflow: auto; }
+#gr-analysis { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 0 0 18px; }
+#gr-analysis h3 { font-size: 14px; margin: 18px 0 8px; }
+.gr-an-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.gr-an-head h2 { font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.gr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 18px; }
+.gr-tile .v { font-size: 17px; font-weight: 600; margin: 2px 0; }
+.gr-chart { position: relative; }
+.gr-chart svg { display: block; }
+.gr-chart text { font-size: 11px; fill: var(--muted); }
+.gr-chart .grid { stroke: var(--line); }
+.gr-chart .zero { stroke: var(--line-strong); }
+.gr-chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.gr-chart .cross { stroke: var(--faint); }
+.gr-chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.gr-chart [hidden] { display: none; }
+.gr-tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 6px 9px; font-size: 12px; box-shadow: var(--shadow); }
+.gr-scroll { overflow: auto; }
+.gr-scroll.tall { max-height: 380px; }
+.gr-table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gr-table th, .gr-table td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.gr-table th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 500; font-size: 12px; }
+.gr-table th:first-child, .gr-table td:first-child { text-align: left; }
+@media (max-width: 900px) {
+  .gr-row { grid-template-columns: auto 1fr auto; }
+  .gr-row .c-risk, .gr-pl { grid-column: 2 / -1; text-align: left; }
+  .gr-subs { padding-left: 16px; }
+  .gr-sub-row { grid-template-columns: auto 1fr auto; }
+  .gr-sub-row .gr-t { grid-column: 2 / -1; grid-row: 2; }
+}
+
+/* Stock Patterns: a row has five cells (no market badge), so it needs its own columns: with the six of app.css the risk box covered the status */
+@media (min-width: 981px) { body[data-page="stockpat"] .sp-row { grid-template-columns: 52px minmax(200px, 1fr) 170px 290px 40px; } }
+.sp-row .c-qty label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sp-row [data-pl] { margin-top: 3px; white-space: nowrap; }
+#sp-history th, #sp-history td { padding: 9px 8px; font-size: 12.5px; }          /* all ten columns fit: the P&L was cut off */

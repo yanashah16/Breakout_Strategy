@@ -63,7 +63,7 @@ function spRowHtml(r) {
       <div class="s-sub sp-stats">backtest: net/DD ${b.net_dd ?? "—"} · ${b.per_year ?? "—"} trades/yr · win ${b.win_pct ?? "—"} % · PF ${b.pf ?? "—"} · ${k$(b.net_usd)} net, ${k$(b.dd_usd)} DD per $1k risk</div></div>
     <div class="c-qty qty"><label title="Risk per trade for this strategy. Empty = the default at the top.">Risk $
       <input type="number" min="10" step="50" data-risk placeholder="default"></label><span class="saved">Saved</span></div>
-    <div class="c-status"><span class="pill"><span class="pdot"></span><span class="ptxt"></span></span></div>
+    <div class="c-status"><span class="pill"><span class="pdot"></span><span class="ptxt"></span></span><div class="s-sub num" data-pl></div></div>
     <div class="c-menu"><button class="icon-btn" aria-label="More">${ICON.more}</button></div>
   </div>`;
 }
@@ -96,6 +96,7 @@ function spGroups() {
         e.stopPropagation();
         const r = SP.rows.find(x => x.id === id);
         const items = [{ label: "About this strategy", run: () => spAbout(id) }];
+        items.push({ label: "Its trades and P&L", run: () => { pick("sub:" + id); $("#gr-analysis").scrollIntoView({ behavior: "smooth" }); } });
         if (r && r.has_trade) items.push({ label: "Close its trade now", run: () => spClose(id, r.name) });
         showMenu(e.currentTarget, items);
       });
@@ -115,6 +116,8 @@ function spGroups() {
     const p = $(".pill", el);
     p.className = "pill " + r.status.tone;
     $(".ptxt", p).textContent = r.status.text;
+    $("[data-pl]", el).innerHTML = [r.pl != null ? `open <span class="${tone(r.pl)}">${usd(r.pl)}</span>` : "", r.today ? `today <span class="${tone(r.today)}">${usd(r.today)}</span>` : "",
+      r.closed || r.real ? `total <span class="${tone(r.real)}">${usd(r.real)}</span> (${r.closed})` : ""].filter(Boolean).join(" · ");
     const inp = $("input[data-risk]", el);
     if (document.activeElement !== inp && !inp.dataset.dirty) {
       inp.value = r.risk_usd || "";
@@ -125,7 +128,9 @@ function spGroups() {
     const s = g.dataset.stock, all = SP.rows.filter(r => r.stock === s), on = all.filter(r => r.enabled).length;
     $("[data-on]", g).textContent = `${on} of ${all.length} on`;
     const bk = SP.books[s] || {};
-    $("[data-px]", g).textContent = bk.price ? `last ${Number(bk.price).toFixed(2)}` : "";
+    const pl = all.reduce((a, r) => a + (r.pl || 0), 0), real = all.reduce((a, r) => a + r.real, 0), n = all.reduce((a, r) => a + r.closed, 0);
+    $("[data-px]", g).innerHTML = (bk.price ? `last ${Number(bk.price).toFixed(2)}` : "")
+      + (all.some(r => r.pl != null) ? ` · open <span class="${tone(pl)}">${usd(pl)}</span>` : "") + (n || real ? ` · total <span class="${tone(real)}">${usd(real)}</span> (${n} trade${n === 1 ? "" : "s"})` : "");
   }
 }
 
@@ -194,7 +199,6 @@ function renderStockpat() {
   $$("[data-spatt]").forEach(b => b.addEventListener("click", () => spAttention(b.dataset.spatt, b.dataset.how)));
   const on = s.rows.filter(r => r.enabled).length;
   const upnl = s.positions.reduce((a, p) => a + (p.pnl || 0), 0);
-  const today = sp.hist.filter(r => new Date(r.closed).toDateString() === new Date().toDateString()).reduce((a, r) => a + (r.pnl || 0), 0);
   $("#sp-sum").textContent = `${on} of ${s.rows.length} on.`;
   $("#sp-tiles").innerHTML = `
     <div class="tile"><div class="t-label">Strategies on</div><div class="t-value">${on} / ${s.rows.length}</div></div>
@@ -202,7 +206,9 @@ function renderStockpat() {
     <div class="tile"><div class="t-label">Open profit / loss</div><div class="t-value ${tone(upnl)}">${s.positions.length ? money(upnl) : "—"}</div></div>
     <div class="tile"><div class="t-label">Value of open positions</div><div class="t-value">${money(s.exposure, false)}</div>
       <div class="k">${s.settings.max_exposure_usd ? "limit " + money(s.settings.max_exposure_usd, false) : "no limit"}</div></div>
-    <div class="tile"><div class="t-label">Closed today</div><div class="t-value ${tone(today)}">${money(today)}</div></div>`;
+    <div class="tile"><div class="t-label">Taken today</div><div class="t-value ${tone(s.today)}">${money(s.today)}</div><div class="k">New York day, sold parts included</div></div>
+    <div class="tile"><div class="t-label">Taken in all</div><div class="t-value ${tone(s.real)}">${money(s.real)}</div><div class="k">${s.closed} closed trade${s.closed === 1 ? "" : "s"}</div></div>`;
+  spPicker();
   spDataStrip();
   $("#sp-trades").innerHTML = s.positions.length ? `<div class="cards">${s.positions.map(spTradeCard).join("")}</div>` :
     `<div class="empty"><div class="e-title">No open trades</div>${on ? "The switched-on strategies are watching their stocks; a trade appears here the moment it opens." : "Set the risk per trade above, then switch strategies on below."}</div>`;
@@ -226,15 +232,26 @@ function renderStockpat() {
   $("#sp-foot").textContent = `Account ${s.account || "—"}${s.dry_run ? " · practice mode (no real orders)" : " · LIVE orders"} · data: one 1-minute IBKR stream per stock`;
 }
 
+/* the performance panel (perf.js): everything, one stock, one strategy */
+function spPicker() {
+  const el = $("#gr-pick");
+  if (document.activeElement === el || el.dataset.n === String(SP.rows.length)) return;
+  el.dataset.n = SP.rows.length;
+  el.innerHTML = `<option value="">Performance: off</option><option value="all">All stock strategies</option>` + [...new Set(SP.rows.map(r => r.stock))].map(s =>
+    `<optgroup label="${esc(s)}"><option value="group:${esc(s)}">${esc(s)}, all its strategies</option>${SP.rows.filter(r => r.stock === s).map(r => `<option value="sub:${esc(r.id)}">${esc(r.name)}</option>`).join("")}</optgroup>`).join("");
+  el.value = perf.scope;
+}
+
 function spHistory() {
   const rows = sp.hist;
   $("#sp-history").innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Opened</th><th>Closed</th><th>Strategy</th>
       <th>Side</th><th class="r">Shares</th><th class="r">Entry</th><th class="r">Exit</th><th>How it ended</th><th class="r">R</th><th class="r">Profit / loss</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${esc(r.opened ? new Date(r.opened).toLocaleString() : "—")}</td><td>${esc(new Date(r.closed).toLocaleString())}</td>
-        <td><b>${esc(r.name)}</b>${r.dry_run ? ' <span class="tag exp">practice</span>' : ""}</td>
-        <td><span class="side ${String(r.side).toLowerCase()}" style="margin:0">${esc(String(r.side).toUpperCase())}</span></td>
-        <td class="r">${r.shares}</td><td class="r">${r.entry != null ? Number(r.entry).toFixed(2) : "—"}</td><td class="r">${r.exit != null ? Number(r.exit).toFixed(2) : "—"}</td>
-        <td class="result">${esc(r.result || "")}${r.reverse ? " · reverse" : ""}</td><td class="r">${r.r != null ? r.r.toFixed(2) : "—"}</td>
+      ${rows.map(r => `<tr><td>${esc((r.entry || "—").slice(0, 16).replace("T", " "))}</td><td>${esc((r.exit || "—").slice(0, 16).replace("T", " "))}</td>
+        <td><b>${esc(r.name)}</b>${r.dry ? ' <span class="tag exp">practice</span>' : ""}</td>
+        <td><span class="side ${r.side > 0 ? "long" : "short"}" style="margin:0">${r.side > 0 ? "LONG" : "SHORT"}</span></td>
+        <td class="r">${r.qty}</td><td class="r">${r.avg_in != null ? Number(r.avg_in).toFixed(2) : "—"}</td>
+        <td class="r">${r.avg_out != null ? Number(r.avg_out).toFixed(2) : "—"}${r.est ? ' <span class="muted" title="IBKR reported this fill without a price: the stop / target level is used">est</span>' : ""}</td>
+        <td class="result">${esc(r.why || "")}</td><td class="r">${r.r != null ? r.r.toFixed(2) : "—"}</td>
         <td class="r ${tone(r.pnl)}"><b>${money(r.pnl)}</b></td></tr>`).join("")}</tbody></table></div>`
     : `<div class="empty">No closed trades yet.</div>`;
 }
@@ -381,6 +398,9 @@ function initStockpat() {
   });
   spLoadHistory().then(renderStockpat);
   setInterval(spLoadHistory, 15000);
+  initPerf("/api/stockpat");
+  pick("all");
+  setInterval(() => { if (perf.scope) loadAnalysis(); }, 15000);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

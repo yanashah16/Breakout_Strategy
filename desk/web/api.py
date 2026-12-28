@@ -85,7 +85,7 @@ class LimitsReq(BaseModel):
     max_stock_pct: Optional[float] = None
 
 
-def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> FastAPI:
+def build(engine, stocks=None, stockpat=None, premium=None, grains=None, meanrev=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
@@ -208,6 +208,8 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> Fast
             premium.close_all()
         if grains is not None:
             grains.close_all()
+        if meanrev is not None:
+            meanrev.close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- US stocks (desk/stocks)
@@ -256,49 +258,54 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> Fast
         _stocks().close_all()
         return {"ok": True}
 
-    # ---------------------------------------------------------------- Grains (desk/grains)
-    def _gr():
-        if grains is None:
-            raise HTTPException(503, "the Grains desk is not running")
-        return grains
+    # ---------------------------------------------------------------- Grains (desk/grains), Mean Reversion (desk/meanrev)
+    def _book_page(base: str, desk, title: str):
+        """the routes of a page with combined strategies: both desks are the same kind"""
+        def _d():
+            if desk is None:
+                raise HTTPException(503, f"the {title} desk is not running")
+            return desk
 
-    @app.get("/api/grains/state")
-    def grains_state():
-        return _gr().state()
+        @app.get(f"/api/{base}/state", name=f"{base}_state")
+        def b_state():
+            return _d().state()
 
-    @app.get("/api/grains/analysis")
-    def grains_analysis(scope: str = "all", days: int = 0):
-        return run(_gr().analysis, scope, max(0, days))
+        @app.get(f"/api/{base}/analysis", name=f"{base}_analysis")
+        def b_analysis(scope: str = "all", days: int = 0):
+            return run(_d().analysis, scope, max(0, days))
 
-    @app.post("/api/grains/groups/{gid}/enable")
-    def grains_enable(gid: str, body: dict = Body(...)):
-        run(_gr().set_enabled, gid, bool(body.get("enabled")))
-        return {"ok": True}
+        @app.post(f"/api/{base}/groups/{{gid}}/enable", name=f"{base}_enable")
+        def b_enable(gid: str, body: dict = Body(...)):
+            run(_d().set_enabled, gid, bool(body.get("enabled")))
+            return {"ok": True}
 
-    @app.post("/api/grains/enable-all")
-    def grains_enable_all(body: dict = Body(...)):
-        run(_gr().set_all, bool(body.get("enabled")))
-        return {"ok": True}
+        @app.post(f"/api/{base}/enable-all", name=f"{base}_enable_all")
+        def b_enable_all(body: dict = Body(...)):
+            run(_d().set_all, bool(body.get("enabled")))
+            return {"ok": True}
 
-    @app.post("/api/grains/subs/{sid}/enable")
-    def grains_sub(sid: str, body: dict = Body(...)):
-        run(_gr().set_sub, sid, bool(body.get("enabled")))
-        return {"ok": True}
+        @app.post(f"/api/{base}/subs/{{sid}}/enable", name=f"{base}_sub")
+        def b_sub(sid: str, body: dict = Body(...)):
+            run(_d().set_sub, sid, bool(body.get("enabled")))
+            return {"ok": True}
 
-    @app.post("/api/grains/groups/{gid}/risk")
-    def grains_risk(gid: str, body: dict = Body(...)):
-        run(_gr().set_risk, gid, body.get("risk_usd"))
-        return {"ok": True}
+        @app.post(f"/api/{base}/groups/{{gid}}/risk", name=f"{base}_risk")
+        def b_risk(gid: str, body: dict = Body(...)):
+            run(_d().set_risk, gid, body.get("risk_usd"))
+            return {"ok": True}
 
-    @app.post("/api/grains/groups/{gid}/close")
-    def grains_close(gid: str):
-        run(_gr().close, gid)
-        return {"ok": True}
+        @app.post(f"/api/{base}/groups/{{gid}}/close", name=f"{base}_close")
+        def b_close(gid: str):
+            run(_d().close, gid)
+            return {"ok": True}
 
-    @app.post("/api/grains/close-all")
-    def grains_close_all():
-        _gr().close_all()
-        return {"ok": True}
+        @app.post(f"/api/{base}/close-all", name=f"{base}_close_all")
+        def b_close_all():
+            _d().close_all()
+            return {"ok": True}
+
+    _book_page("grains", grains, "Grains")
+    _book_page("meanrev", meanrev, "Mean Reversion")
 
     # ---------------------------------------------------------------- Stock Patterns (desk/stockpat)
     def _sp():
@@ -313,6 +320,10 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> Fast
     @app.get("/api/stockpat/history")
     def sp_history():
         return {"trades": _sp().history()}
+
+    @app.get("/api/stockpat/analysis")
+    def sp_analysis(scope: str = "all", days: int = 0):
+        return run(_sp().analysis, scope, max(0, days))
 
     @app.get("/api/stockpat/about/{did}")
     def sp_about(did: str):
@@ -425,6 +436,10 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None) -> Fast
     @app.get("/grains")
     def page_grains():
         return FileResponse(STATIC / "grains.html")
+
+    @app.get("/mean-reversion")
+    def page_meanrev():
+        return FileResponse(STATIC / "meanrev.html")
 
     @app.get("/live")
     def page_live():

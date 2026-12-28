@@ -33,11 +33,12 @@ from desk import describe as D
 from desk.bars import bucket, is_last_minute
 from desk.logic import make as make_logic
 from desk.logic.base import BarContext
+from desk.stockpat import analysis
 from desk.stockpat import catalog as cat
 from desk.stockpat.book import NY, PACER, StockBook
 from desk.stockpat.deploy import DIR, JOURNAL, StockDeployment, StockHub, StockMarket
 from desk.stocks import hours
-from desk.store import read_json, read_jsonl, write_json
+from desk.store import read_json, write_json
 
 log = logging.getLogger("desk.stockpat")
 CONFIG = DIR / "config.json"
@@ -75,6 +76,7 @@ class StockPatternDesk:
         self.last_cycle_wall = 0.0
         self.clock = lambda: pd.Timestamp.now(tz="UTC")     # replaced by the desk simulation test
         self.perf = {"cycles": 0, "cycle_sum": 0.0, "cycle_max": 0.0, "closes": 0, "close_sum": 0.0, "close_max": 0.0}
+        self.trades = analysis.Trades(JOURNAL)
         for cid, c in self.cards.items():
             self._build(c)
 
@@ -469,7 +471,21 @@ class StockPatternDesk:
             self.engine.event(msg, "warn")
 
     # ================================================================== views
-    def _row(self, d: StockDeployment) -> dict:
+    def _book_pnl(self) -> tuple:
+        """(closed trades, open trades, sub -> realised today, sub -> [realised in all, closed trades])"""
+        closed = [t for t in self.trades.closed() if t["dry"] == bool(self.s.dry_run)]
+        opened = [t for t in (analysis.open_row(d) for d in self.deps.values()) if t]
+        tot: Dict[str, list] = {}
+        for t in closed + opened:
+            x = tot.setdefault(t["sub"], [0.0, 0]); x[0] += t["pnl"]; x[1] += bool(t["exit"])
+        return closed, opened, analysis.realised_on(now_ny().date().isoformat(), closed, opened), tot
+
+    def analysis(self, scope: str, days: int) -> dict:
+        with self.lock:
+            closed, opened, _, _ = self._book_pnl()
+            return analysis.report(closed, opened, self.cards, {k: d.name for k, d in self.deps.items()}, scope, days, now_ny())
+
+    def _row(self, d: StockDeployment, book: tuple) -> dict:
         c = d.card
         b = self.books.get(d.market.symbol)
         st = D.status(d, bool(b and b.ready))
@@ -483,6 +499,8 @@ class StockPatternDesk:
                 "direction": c["direction"], "engine": c["engine"], "enabled": d.enabled,
                 "risk_usd": self.cfg["rows"][d.id]["risk_usd"], "risk_eff": d.risk_usd, "status": st,
                 "has_trade": bool(d.trade or d.held), "attention": d.attention,
+                "pl": next((t["open"] for t in book[1] if t["sub"] == d.id), None), "today": round(book[2].get(d.id, 0.0), 2),
+                "real": round(book[3].get(d.id, (0.0, 0))[0], 2), "closed": book[3].get(d.id, (0.0, 0))[1],
                 "bt": {k: bt.get(k) for k in ("trades", "per_year", "win_pct", "pf", "net_usd", "dd_usd", "net_dd",
                                               "years_positive")}}
 
@@ -503,7 +521,8 @@ class StockPatternDesk:
 
     def snapshot(self) -> dict:
         with self.lock:
-            rows = [self._row(d) for d in self.deps.values()]
+            book = self._book_pnl()
+            rows = [self._row(d, book) for d in self.deps.values()]
             pos = [p for p in (self._position(d) for d in self.deps.values()) if p]
             armed = [a for a in (D.armed_row(d) for d in self.deps.values()) if a]
             for a in armed:                          # the logic's leg ratio is no share count: shares come at the entry
@@ -539,13 +558,14 @@ class StockPatternDesk:
                     "settings": {k: self.cfg[k] for k in ("default_risk_usd", "max_position_usd", "max_exposure_usd",
                                                               "max_stock_pct")},
                     "exposure": round(self.exposure(), 2), "account": self.account, "dry_run": self.s.dry_run,
-                    "problems": self.problems}
+                    "problems": self.problems, "today": round(sum(book[2].values()), 2),
+                    "real": round(sum(v[0] for v in book[3].values()), 2), "closed": sum(v[1] for v in book[3].values())}
 
     def about(self, did: str) -> dict:
         c = self.cards[did]
         return {"id": did, "name": self.deps[did].name, **cat.describe(c), "backtest": c.get("backtest"),
                 "origin": c.get("origin")}
 
-    @staticmethod
-    def history(limit: int = 500) -> list:
-        return list(reversed(read_jsonl(JOURNAL, limit)))
+    def history(self, limit: int = 500) -> list:
+        """closed trades, newest first (missing fill prices repaired, New York times)"""
+        return self.trades.closed()[::-1][:limit]

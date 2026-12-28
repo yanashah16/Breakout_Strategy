@@ -54,6 +54,8 @@ def slug(s: str) -> str:
 
 
 class Engine:
+    siblings: list = ()                 # the desks with their own positions in the same accounts (Grains, Mean Reversion)
+
     def __init__(self, settings: Settings):
         self.s = settings
         picked = str((read_json(ACCOUNT) or {}).get("default") or "").strip()
@@ -81,6 +83,7 @@ class Engine:
         self.hub_state = {"ok": False, "ibkr": False, "message": "Starting…", "checked": 0.0}
         self.registered = False
         self._outside: Dict[tuple, int] = {}          # (account, con_id) -> contracts that are not ours
+        self.siblings: list = []                      # the Grains / Mean Reversion desks: they trade in the same account
         self._mismatch: Dict[tuple, int] = {}
         self._next_reconcile = 0.0
         self.started = time.time()
@@ -631,7 +634,7 @@ class Engine:
     def _contracts(self, act: List[Deployment]):
         today = now_ny().date()
         need = {d.market.symbol for d in act} | {d.market.signal_symbol for d in act}
-        self._volume_checks(need)
+        self._volume_checks(need.union(*(s.roll_symbols() for s in self.siblings)))
         for d in act:                                     # explicit months chosen by the operator
             if d.expiry_choice != "auto" and mkts.holdable(d.market, d.expiry_choice, today):
                 self._month_id(d.market.symbol, d.expiry_choice)
@@ -914,7 +917,7 @@ class Engine:
                 if account and acct and str(acct) != str(account):
                     continue                              # held in another account
                 n += int(snap.get("held") or 0)
-        return n
+        return n + sum(s.held_on(con_id, account) for s in self.siblings)
 
     def _others_held(self, d: Deployment) -> int:
         """Contracts on d's position contract + account that are not d's: the other Pattern Desk strategies'

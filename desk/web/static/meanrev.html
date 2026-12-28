@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mean Reversion · Pattern Desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232f6fed'/%3E%3Cpath d='M4 17l5-6 4 3 5-8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <link rel="stylesheet" href="/static/perf.css?v=1">
+</head>
+<body data-page="meanrev">
+  <main class="page">
+    <div id="banner"></div>
+    <div class="page-head">
+      <div class="grow">
+        <h1>Mean Reversion</h1>
+        <p>One switch per market. Every strategy in it keeps its own position, stop and target; click a market to see them.
+          All strategies of a market read the same price data. <span id="gr-sum" class="num"></span></p>
+      </div>
+      <div class="gr-actions">
+        <select id="gr-pick" aria-label="Show the performance of"><option value="">Performance: off</option></select>
+        <button class="btn" id="gr-allon">All on</button>
+        <button class="btn" id="gr-alloff">All off</button>
+        <button class="btn danger" id="gr-closeall">Close all</button>
+      </div>
+    </div>
+    <section id="gr-analysis" hidden></section>
+    <div class="gr-data" id="gr-data"></div>
+    <div id="gr-groups"><div class="empty">Loading…</div></div>
+    <section class="group"><div class="group-head"><h2>Events</h2></div><div class="gr-events" id="gr-events"></div></section>
+  </main>
+  <script src="/static/perf.js?v=1"></script>
+  <script src="/static/grains.js?v=3"></script>
+  <script src="/static/app.js?v=6"></script>
+</body>
+</html>

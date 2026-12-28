@@ -16,7 +16,10 @@ log = logging.getLogger("desk.grains")
 def _main(conn, engine: str, vix: str):
     data = {}
     try:
-        from desk.grains.evalcore import start
+        if engine == "meanrev":
+            from desk.meanrev.evalcore import start
+        else:
+            from desk.grains.evalcore import start
         eng = start(engine, vix)
         conn.send(("ready", engine))
     except (Exception, SystemExit):  # noqa: BLE001

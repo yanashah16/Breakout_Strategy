@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stock Patterns · Pattern Desk</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232f6fed'/%3E%3Cpath d='M4 17l5-6 4 3 5-8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/app.css?v=5">
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <link rel="stylesheet" href="/static/perf.css?v=1">
   <style>
     .sp-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 6px 0 18px; }
     .sp-limits .field { margin: 0; }
@@ -26,6 +27,7 @@
         <p>Flag and flat zone strategies on US stocks, each on its own 1-15 minute chart. All of them trade from one
           1-minute IBKR data stream per stock. Every strategy is sized by the dollar risk you set, as in the backtest. <span id="sp-sum" class="num"></span></p>
       </div>
+      <div class="gr-actions"><select id="gr-pick" aria-label="Show the performance of"><option value="">Performance: off</option></select></div>
     </div>
 
     <div class="sp-limits">
@@ -45,6 +47,8 @@
 
     <div class="tiles" id="sp-tiles"></div>
     <div class="sp-data" id="sp-data"></div>
+
+    <section id="gr-analysis" hidden></section>
 
     <div class="section-title"><h2>Open trades</h2></div>
     <div id="sp-trades"><div class="empty">Loading…</div></div>
@@ -67,7 +71,7 @@
     </div>
     <div id="sp-groups"><div class="empty">Loading…</div></div>
 
-    <div class="section-title"><h2>Closed trades</h2></div>
+    <div class="section-title"><h2>All closed trades</h2><span class="muted">New York time, before commissions</span></div>
     <div id="sp-history"></div>
 
     <div class="danger-zone">
@@ -76,7 +80,8 @@
     </div>
     <p class="source" id="sp-foot" style="margin-top:18px"></p>
   </main>
-  <script src="/static/stockpat.js?v=1"></script>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/perf.js?v=1"></script>
+  <script src="/static/stockpat.js?v=2"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

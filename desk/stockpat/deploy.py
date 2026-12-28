@@ -278,10 +278,13 @@ class StockDeployment(Deployment):
         pnl, legs = 0.0, []
         for e in m.get("exits") or []:
             fill = e.get("fill")
+            guess = fill is None and e.get("level") is not None and e["level"] == e["level"]
+            if guess:                                  # IBKR reported the fill without a price: the stop / target level
+                fill = float(e["level"])
             if entry is not None and fill is not None:
                 pnl += (fill - entry) * tr.side * e["qty"]
             legs.append({"leg": e["leg"], "qty": e["qty"], "reason": e["reason"], "level": e["level"],
-                         "fill": fill, "time": e.get("time")})
+                         "fill": fill, "time": e.get("time"), **({"est": True} if guess else {})})
         main = max(legs, key=lambda x: x["leg"])["reason"] if legs else "manual"
         shares = sum(m.get("qty") or tr.q) + int(m.get("limit_trim") or 0)
         exit_px = None

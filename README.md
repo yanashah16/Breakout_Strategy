@@ -202,3 +202,23 @@ attention. Log files older than `logging.retention_days` (default 60) are delete
 After a change in FINAL_STRATEGIES: `python tools/whole_contracts.py` there, then `python tools/deploy_grains.py` here, restart.
 Tests: `tests/check_grains_eval.py`, `tests/replay_grains.py` (against the backtest), `tests/test_grains_desk.py` (fake hub),
 `tests/live_grains_check.py` (real hub, paper account only).
+
+## Mean Reversion page (futures, grains and softs)
+
+28 strategies on 13 markets (MNQ, MES, MYM, M2K, NKD, MGC, MCL, ZS, ZC, ZW, ZL, CC, SB), from `nq_wae_backtest/mean_reversion/general_v4`.
+Works like the Grains page: one switch per market, one per strategy, everything starts off.
+
+- Performance list: P&L, curve, open and closed trades for all, one market or one strategy; 7 days, 30 days or all time; next to the backtest.
+  Every fill is kept in `state/meanrev/fills.jsonl`.
+- Size: "Risk $ per daily ATR" / (daily ATR x point value), at least 1 contract and never more than 3 (NKD 2) per strategy.
+- Signals come from the backtest's own code (`desk/meanrev/engine`), on completed bars; orders go out at the next bar's open.
+- Data: one IBKR stream per market, whatever the number of strategies; MES / MNQ use the ES / NQ stream the other pages read too. An answer
+  or a history request that another desk has just fetched is reused (`SharedHub` in `desk/hub.py`).
+- The contract month follows the volume rule of the futures page (grains: the calendar, as on the Grains page). A position is closed on the last
+  day its month may be held.
+
+After a change of the strategies: `python tools/deploy_meanrev.py`, restart.
+Tests: `tests/check_meanrev_eval.py` (all strategies against the backtest's trades), `tests/replay_meanrev.py`, `tests/test_meanrev_desk.py` (fake hub).
+
+The Stock Patterns page has the same Performance list (`desk/stockpat/analysis.py`, read from `state/stockpat/journal.jsonl`). An exit that IBKR
+reported without a price counts at its stop level and is marked "est".

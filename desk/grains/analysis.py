@@ -68,20 +68,35 @@ def stats(T: List[dict]) -> dict:
 
 
 def report(fills: List[dict], groups: List[dict], scope: str, days: int, now: dt.datetime, open_pl: Dict[str, Optional[float]],
-           enabled_since: Dict[str, Optional[str]]) -> dict:
+           enabled_since: Dict[str, Optional[str]], words: Optional[dict] = None) -> dict:
     """scope: all | group:<id> | sub:<id>. days: only trades closed in the last N days (0 = everything)."""
+    today: Dict[str, float] = {}
+    for f in fills:
+        if f["t"][:10] == now.date().isoformat():
+            today[f["sub"]] = today.get(f["sub"], 0.0) + f["real"]
+    T = round_trips(fills)
+    for t in T:
+        if not t["exit"]:
+            t["open"] = open_pl.get(t["sub"])
+    return summary(T, groups, scope, days, now, open_pl, enabled_since, today, words)
+
+
+def summary(T: List[dict], groups: List[dict], scope: str, days: int, now: dt.datetime, open_pl: Dict[str, Optional[float]],
+            enabled_since: Dict[str, Optional[str]], today: Dict[str, float], words: Optional[dict] = None) -> dict:
+    """the page's panel from round-trip trades (also used by the Stock Patterns page)"""
+    words = words or dict(all="All combined strategies", groups="Combined strategies", subs="Every strategy")
     kind, _, key = scope.partition(":")
     G = {g["id"]: g for g in groups}; subs = {s["id"]: (s, g) for g in groups for s in g["subs"]}
     if kind == "all":
-        ids, title, ref = list(subs), "All combined strategies", None
+        ids, title, ref = list(subs), words["all"], None
     elif kind == "group" and key in G:
         ids, title, ref = [s["id"] for s in G[key]["subs"]], G[key]["name"], G[key]["ref"]
     elif kind == "sub" and key in subs:
-        ids, title, ref = [key], key, subs[key][0]["ref"]
+        ids, title, ref = [key], subs[key][0].get("name", key), subs[key][0]["ref"]
     else:
         raise KeyError(scope)
     want = set(ids); since = (now - dt.timedelta(days=days)).isoformat() if days else ""
-    T = [t for t in round_trips(fills) if t["sub"] in want]
+    T = [t for t in T if t["sub"] in want]; mean_r = lambda C: (lambda v: round(sum(v) / len(v), 2) if v else None)([t["r"] for t in C if t.get("r") is not None])   # noqa: E731
     closed = sorted((t for t in T if t["exit"] and t["exit"] >= since), key=lambda t: t["exit"])
     curve, eq = [], 0.0
     for t in closed:
@@ -91,13 +106,16 @@ def report(fills: List[dict], groups: List[dict], scope: str, days: int, now: dt
         c = [t for t in closed if t["sub"] in members]; s = stats(c)
         o = [open_pl.get(m) for m in members if open_pl.get(m) is not None]
         return dict(id=id_, name=name, trades=s["trades"], net=s["net"], win=s["win"], pf=s["pf"], avg=s["avg"], dd=s["dd"], open=round(sum(o), 2) if o else None,
-                    bt_avg=r.get("avg"), bt_win=r.get("win"), bt_pf=r.get("pf"), bt_month=r.get("m3_net"))
+                    bt_avg=r.get("avg"), bt_win=r.get("win"), bt_pf=r.get("pf"), bt_month=r.get("m3_net"),
+                    today=round(sum(today.get(m, 0.0) for m in members), 2), r=mean_r(c), bt_r=r.get("r"))
     by_group = [row(f"group:{g['id']}", g["name"], {s["id"] for s in g["subs"]}, g["ref"]) for g in groups] if kind == "all" else []
-    by_sub = [row(f"sub:{i}", i, {i}, subs[i][0]["ref"]) for i in ids] if kind != "sub" else []
+    by_sub = [row(f"sub:{i}", subs[i][0].get("name", i), {i}, subs[i][0]["ref"]) for i in ids] if kind != "sub" else []
     for L in (by_group, by_sub):
         L.sort(key=lambda r: (-(r["net"] + (r["open"] or 0.0)), -r["trades"], r["name"]))
     ons = [enabled_since.get(i) for i in ids if enabled_since.get(i)]
     op = [open_pl[i] for i in ids if open_pl.get(i) is not None]
-    return dict(scope=scope, title=title, days=days, stats=stats(closed), open_pl=round(sum(op), 2) if op else None, open_trades=len(op), curve=curve,
+    return dict(scope=scope, title=title, days=days, stats=stats(closed), open_pl=round(sum(op), 2) if op else None, open_trades=sum(not t["exit"] for t in T), curve=curve,
                 by_group=by_group, by_sub=by_sub, ref=ref, since=min(ons) if ons else None, trades=closed[::-1][:200],
+                open_list=sorted((t for t in T if not t["exit"]), key=lambda t: t["entry"] or "", reverse=True), today=round(sum(today.get(i, 0.0) for i in ids), 2),
+                words=words, avg_r=mean_r(closed),
                 rules=subs[key][0]["y"] if kind == "sub" else None)
