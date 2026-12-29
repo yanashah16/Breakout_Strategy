@@ -38,7 +38,7 @@ def main():
     log.info(f"Pattern Desk starting - account {s.account_id}, hub {s.hub_url}, page http://{s.host}:{s.port}"
              + (" - DRY RUN (no orders are sent)" if s.dry_run else " - LIVE ORDERS"))
     reason = "normal stop"
-    stocks = engine = stockpat = premium = grains = meanrev = None
+    stocks = engine = stockpat = premium = grains = meanrev = optcombo = None
     try:
         from desk.engine import Engine
         from desk.web.api import build
@@ -79,9 +79,17 @@ def main():
         meanrev.start()
         log.info(f"Mean Reversion: {len(meanrev.groups)} markets ({len(meanrev.runners)} strategies), "
                  f"{sum(1 for g in meanrev.cfg['groups'].values() if g.get('enabled'))} switched on")
+        from desk.optcombo.desk import OptComboDesk
+        optcombo = OptComboDesk(engine, premium=premium)
+        premium.others = (optcombo,)
+        for p in optcombo.problems:
+            log.warning(f"SPX options: {p}")
+        optcombo.start()
+        log.info(f"SPX Options: {len(optcombo.defs)} strategies, {sum(1 for c in optcombo.cfg.values() if c['enabled'])} switched on, "
+                 f"{len(optcombo.units)} open trade(s)")
         logsetup.start_heartbeat(engine, stocks, s.heartbeat_seconds, s.log_retention_days, stockpat=stockpat,
-                                 premium=premium)
-        app = build(engine, stocks, stockpat, premium, grains, meanrev)
+                                 premium=premium, optcombo=optcombo)
+        app = build(engine, stocks, stockpat, premium, grains, meanrev, optcombo)
         uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
     except KeyboardInterrupt:
         reason = "stopped by Ctrl+C / signal"
@@ -94,6 +102,8 @@ def main():
         raise
     finally:
         try:
+            if optcombo is not None:
+                optcombo.stop()
             if meanrev is not None:
                 meanrev.stop()
             if grains is not None:

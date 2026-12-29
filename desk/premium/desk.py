@@ -532,6 +532,8 @@ class Bot:
 
 class PremiumDesk:
     TICK = 1.0                                        # seconds between two looks at the prices
+    TITLE = "Premium Breakout"
+    others: tuple = ()                                # desks that hold SPX options too: .held(account, con_id)
 
     def __init__(self, engine, hub=None):
         self.engine, self.s = engine, engine.s
@@ -597,8 +599,9 @@ class PremiumDesk:
         rows = self.hub.positions("SPX", account=account, sec_type="OPT")
         if rows is None:
             return None
-        return sum(int(round(float(a["qty"]))) for p in rows if int(p.get("con_id") or 0) == con_id
-                   for a in p.get("accounts") or [] if a.get("account") == account)
+        n = sum(int(round(float(a["qty"]))) for p in rows if int(p.get("con_id") or 0) == con_id
+                for a in p.get("accounts") or [] if a.get("account") == account)
+        return n - sum(o.held(account, con_id) for o in self.others)      # (IBKR shows one net position for all pages)
 
     def covered(self, account: str, con_id: int, broker: int) -> bool:
         """Is what our instances bought still in IBKR's position? Contracts of another program that were there
@@ -739,7 +742,7 @@ class PremiumDesk:
                 with self.lock:
                     self.cycle()
             except Exception:  # noqa: BLE001
-                log.error("premium breakout cycle failed:\n" + traceback.format_exc())
+                log.error(f"{self.TITLE} cycle failed:\n" + traceback.format_exc())
             self.last_cycle_wall = time.time()
             time.sleep(max(0.2, self.TICK - (time.monotonic() - t0)))
 
@@ -780,7 +783,7 @@ class PremiumDesk:
             if self.registered:
                 log.warning("the hub forgot us (it was restarted): registering again")
             on_list = self.hub.ok(self.hub._call("POST", "/algo/register", json={
-                "algo_id": self.algo_id, "description": "Pattern Desk - Premium Breakout"}))
+                "algo_id": self.algo_id, "description": f"Pattern Desk - {self.TITLE}"}))
         self.registered = on_list
         if on_list and not needed:
             self._deregister()                        # all off and flat: free the price feeds

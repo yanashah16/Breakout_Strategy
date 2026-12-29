@@ -83,11 +83,57 @@ class BarBook:
                 time.sleep(self.RETRY_WAIT * (k + 1))
         return frame([])
 
+    MAX_HOURS = 29                           # trading hours without a bar: a holiday has at most 28, more = price data is missing
+
+    def _gaps(self, longer: pd.Timedelta) -> list:
+        """[(last row before, first row after)] of the breaks longer than this"""
+        t = self.df.t; k = (t.diff() > longer).to_numpy().nonzero()[0]
+        return [(t.iloc[i - 1], t.iloc[i]) for i in k]
+
+    @staticmethod
+    def _open_hours(a: pd.Timestamp, b: pd.Timestamp) -> float:
+        """Globex hours between two times (Sunday 18:00 to Friday 17:00 New York, without 17:00 to 18:00)"""
+        t = pd.date_range(a, b, freq="30min", inclusive="neither").tz_convert(NY); d, h = t.dayofweek, t.hour
+        return float(((h != 17) & (d != 5) & ~((d == 4) & (h >= 17)) & ~((d == 6) & (h < 18))).sum()) / 2
+
+    def _between(self, hub, cache: pd.DataFrame, m1: pd.DataFrame) -> pd.DataFrame:
+        """m1 made longer, back to the end of the cache, with the minutes of the contract month traded now. Only sessions in
+        which that month was really traded are taken (before the last roll it hardly was)."""
+        a, b = cache.t.iloc[-1], m1.t.iloc[0]
+        if b - a < pd.Timedelta(hours=2) or b - a > pd.Timedelta(days=60) or not hasattr(hub, "month_parts"):
+            return m1
+        from desk import markets as mkts
+        try:
+            month = mkts.front_month(mkts.get(self.symbol), pd.Timestamp.now(tz=NY).date())
+            x = frame(hub.month_parts(self.symbol, self.exchange, "1 min", 45, month, self.trading_class,
+                                      end=(b + pd.Timedelta(hours=6)).to_pydatetime(), until=a.to_pydatetime()))
+        except Exception as exc:  # noqa: BLE001  (then the gap stays, and warmup sees it)
+            log.warning(f"[{self.symbol}] missing minutes not loaded: {exc}")
+            return m1
+        both = x.merge(m1, on="t") if len(x) else x
+        if len(both) < 10:
+            return m1
+        off = float((both.open_y - both.open_x).median())
+        x = x[(x.t > a) & (x.t < b)].copy()
+        day = (x.t.dt.tz_convert(NY) + pd.Timedelta(hours=6)).dt.date
+        n = day.map(day.value_counts()); thin = x.t[(n < 300) & (day != day.min()) & (day != day.max())]
+        if len(thin):
+            x = x[x.t > thin.iloc[-1]]
+        x[["open", "high", "low", "close"]] += off
+        log.info(f"[{self.symbol}] {len(x):,} missing minutes loaded from {month}, {a:%Y-%m-%d %H:%M} to {b:%Y-%m-%d %H:%M} UTC")
+        return pd.concat([x, m1]).sort_values("t").reset_index(drop=True)
+
     def warmup(self, hub) -> bool:
         cache = self._load_cache()
-        m1 = self._history(hub, "1 min", "10 D")
-        m5 = self._history(hub, "5 mins", f"{min(self.days, 30)} D")
-        m30 = self._history(hub, "30 mins", f"{min(self.days, 120)} D") if self.days > 30 else frame([])
+        m1 = self._history(hub, "1 min", "10 D", tries=1)
+        if m1.empty:                                    # IBKR does not answer long requests now: 5 days, the rest from the month
+            m1 = self._history(hub, "1 min", "5 D")
+        if len(cache) and len(m1):
+            m1 = self._between(hub, cache, m1)
+        enough = len(cache) and len(m1) and m1.t.iloc[0] - cache.t.iloc[0] >= pd.Timedelta(days=self.MIN_DAYS)
+        tries = 1 if enough else 3
+        m5 = self._history(hub, "5 mins", f"{min(self.days, 30)} D", tries)
+        m30 = self._history(hub, "30 mins", f"{min(self.days, 120)} D", tries) if self.days > 30 else frame([])
         if m1.empty and cache.empty:
             log.error(f"[{self.symbol}] no 1-minute history from the hub")
             return False
@@ -100,6 +146,19 @@ class BarBook:
         self.df = pd.concat([older, exact]).sort_values("t").reset_index(drop=True)
         self.exact_from = first_exact
         self._trim()
+        for a, b in self._gaps(pd.Timedelta(hours=26)):         # the desk was off for longer than the 1-minute history reaches
+            for layer in (m5, m30):
+                x = layer[(layer.t > a) & (layer.t < b)] if len(layer) else layer
+                if len(x):
+                    self.df = pd.concat([self.df, x]).drop_duplicates("t").sort_values("t").reset_index(drop=True)
+                    break
+        lost = [g for g in self._gaps(pd.Timedelta(hours=26)) if self._open_hours(*g) > self.MAX_HOURS]
+        for a, b in lost:
+            new = cache.empty or a >= cache.t.iloc[-1]          # (an older hole was traded over before: say it, do not stop the market)
+            log.log(logging.ERROR if new else logging.WARNING, f"[{self.symbol}] no price data from {a:%Y-%m-%d %H:%M} to "
+                    f"{b:%Y-%m-%d %H:%M} UTC{' - not ready, retrying the warm-up' if new else ' (IBKR did not send it)'}")
+            if new:
+                return False
         span = (self.df.t.iloc[-1] - self.df.t.iloc[0]) if len(self.df) else pd.Timedelta(0)
         need = pd.Timedelta(days=min(self.days, self.MIN_DAYS))
         if span < need:

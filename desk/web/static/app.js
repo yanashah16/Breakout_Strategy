@@ -73,7 +73,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDialo
 
 /* ------------------------------------------------------------------ shell */
 function shell() {
-  const nav = [["/", "Strategies", "strategies"], ["/zones", "Zones & Boxes", "zones"], ["/live", "Live", "live"], ["/stock-patterns", "Stock Patterns", "stockpat"], ["/grains", "Grains", "grains"], ["/mean-reversion", "Mean Reversion", "meanrev"], ["/premium-breakout", "Premium Breakout", "premium"], ["/history", "History", "history"]];
+  const nav = [["/", "Strategies", "strategies"], ["/zones", "Zones & Boxes", "zones"], ["/live", "Live", "live"], ["/stock-patterns", "Stock Patterns", "stockpat"], ["/grains", "Grains", "grains"], ["/mean-reversion", "Mean Reversion", "meanrev"], ["/premium-breakout", "Premium Breakout", "premium"], ["/spx-options", "SPX Options", "spxopt"], ["/history", "History", "history"]];
   document.body.insertAdjacentHTML("afterbegin", `
     <header class="topbar"><div class="topbar-in">
       <div class="brand"><div class="brand-mark">${ICON.mark}</div><span>Pattern Desk</span></div>
@@ -709,6 +709,7 @@ const PAGES = {
   history: { init: initHistory, update: () => {} },
   stockpat: { init: () => initStockpat(), update: () => renderStockpat() },
   premium: { init: () => initPremium(), update: () => renderPremium() },
+  spxopt: { init: () => initSpxOptions(), update: () => renderSpxOptions() },
   grains: { init: () => initGrains(), update: () => renderGrains() },
   meanrev: { init: () => initGrains(), update: () => renderGrains() },
 };

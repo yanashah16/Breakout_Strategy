@@ -84,6 +84,7 @@ class Engine:
         self.registered = False
         self._outside: Dict[tuple, int] = {}          # (account, con_id) -> contracts that are not ours
         self.siblings: list = []                      # the Grains / Mean Reversion desks: they trade in the same account
+        self.guests: Dict[str, Deployment] = {}       # signal-only deployments of other pages (desk/optcombo): no orders
         self._mismatch: Dict[tuple, int] = {}
         self._next_reconcile = 0.0
         self.started = time.time()
@@ -471,8 +472,12 @@ class Engine:
     # ================================================================== one cycle
     def active(self) -> List[Deployment]:
         """Deployments that need data: switched on, or still holding / working something."""
-        return [d for d in self.deps.values()
+        return [d for d in self._all_deps()
                 if d.enabled or d.trade or d.held or d.order or d.roll or d.bstops.legs]
+
+    def _all_deps(self) -> List[Deployment]:
+        """this page's strategies + the signal-only ones of other pages (they share the bars and the bar-close work)"""
+        return [*self.deps.values(), *getattr(self, "guests", {}).values()]
 
     def cycle(self):
         now = pd.Timestamp.now(tz="UTC")
@@ -507,7 +512,7 @@ class Engine:
         # ---- 2. prices
         self._prices(act, now)
         self._check_accounts(act)
-        self._auto_roll(act)
+        self._auto_roll([d for d in act if d.id not in getattr(self, "guests", ())])
         # ---- 3. orders (deployments whose events did not already sync)
         for d in act:
             self._guard(d, d.sync)
@@ -568,7 +573,7 @@ class Engine:
                 with self.lock:
                     self.books[sym] = book
                     last = book.df.t.iloc[-1]
-                    for tf in {d.logic.timeframe for d in self.deps.values() if d.market.signal_symbol == sym}:
+                    for tf in {d.logic.timeframe for d in self._all_deps() if d.market.signal_symbol == sym}:
                         self.open_bucket[(sym, tf)] = bucket(last, tf)
                     self.event(f"{sym} market data ready")
             else:
@@ -767,7 +772,7 @@ class Engine:
             if abs(gaps[k] - jump) <= 0.35 * abs(jump):
                 t_b = tail.t.iloc[k + 1]
         book.adjust.append((t_b, jump))
-        for d in self.deps.values():
+        for d in [*self.deps.values(), *getattr(self, "guests", {}).values()]:      # (the Grains desk borrows this method)
             if d.market.signal_symbol == sym:
                 self._guard(d, d.series_shift, jump)
         self._shared = {}
@@ -794,6 +799,8 @@ class Engine:
         """The desk manages stops itself: while there is no live price an open position is protected only by
         its stop orders at IBKR (live, broker stops on) - or not at all. Say so loudly once, and again when
         prices are back."""
+        if d.id in getattr(self, "guests", ()):
+            return                                        # a signal, not a position
         blind = getattr(self, "_blind", None)
         if blind is None:
             blind = self._blind = {}

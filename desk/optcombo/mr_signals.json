@@ -1,0 +1,102 @@
+{
+ "source": "before_general_2026-12-28",
+ "groups": [
+  {
+   "id": "mr-es-10m",
+   "name": "S&P Mean Reversion 10m",
+   "inst": "MES",
+   "family": "Signals",
+   "tf": 10,
+   "risk_usd": 1.0,
+   "pine": [],
+   "subs": [
+    {
+     "id": "mr-es-10m",
+     "tag": "S1",
+     "tf": 10,
+     "engine": "meanrev",
+     "direction": "Both",
+     "y": {
+      "engine": "intraday",
+      "strategy": {
+       "timeframe": 10,
+       "entry": "zscore",
+       "entry_len": 50,
+       "entry_level": 1.1,
+       "confirm": "ibs",
+       "trend_ema": 300,
+       "day_ema": 100,
+       "day_ibs": null,
+       "day_vol_max": null,
+       "adx_min": 25,
+       "adx_max": null,
+       "skip_hours": "09:30-16:00",
+       "exit": "zscore",
+       "exit_len": 20,
+       "exit_level": 2,
+       "stop_atr": 0.85,
+       "max_hold_bars": 48,
+       "flat_time": null,
+       "target_atr": 0.6,
+       "direction": "Both",
+       "qty": 1
+      },
+      "slippage_ticks": 0
+     },
+     "qcap": 0,
+     "max_qty": 1,
+     "max_day": 40,
+     "ref": {}
+    }
+   ],
+   "ref": {}
+  },
+  {
+   "id": "mr-nq-15m",
+   "name": "Nasdaq Mean Reversion 15m",
+   "inst": "MNQ",
+   "family": "Signals",
+   "tf": 15,
+   "risk_usd": 1.0,
+   "pine": [],
+   "subs": [
+    {
+     "id": "mr-nq-15m",
+     "tag": "S1",
+     "tf": 15,
+     "engine": "meanrev",
+     "direction": "Both",
+     "y": {
+      "engine": "intraday",
+      "strategy": {
+       "timeframe": 15,
+       "entry": "move",
+       "entry_len": 48,
+       "entry_level": 0.4,
+       "day_ibs": 0.3,
+       "skip_hours": "09:30-01:00",
+       "stop_atr": 0.2,
+       "flat_time": "16:55",
+       "hold_sessions": 5,
+       "hold_min_atr": 0.3,
+       "trail_atr": 1.0,
+       "trail_start_atr": 1.5,
+       "add_len": 18,
+       "add_level": 0.4,
+       "add_confirm": "ibs",
+       "add_day_ema": 200,
+       "add_skip_hours": "09:30-18:00",
+       "direction": "Both"
+      },
+      "slippage_ticks": 0
+     },
+     "qcap": 0,
+     "max_qty": 1,
+     "max_day": 40,
+     "ref": {}
+    }
+   ],
+   "ref": {}
+  }
+ ]
+}

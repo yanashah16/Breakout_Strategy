@@ -1,0 +1,201 @@
+[
+ {
+  "id": "es-sell-5",
+  "name": "ES Sell 5",
+  "market": "ES",
+  "kind": "sell",
+  "members": [
+   "sp-strong-trend-flag",
+   "sp-big-move-flag",
+   "mr-es-10m",
+   "sp-thrust-flag",
+   "es-zone-retest-reverse"
+  ],
+  "ref": {
+   "net": 533835,
+   "dd": 32448,
+   "ratio": 16.5,
+   "trades": 1647,
+   "win": 49.1,
+   "worst": -5988,
+   "most_lots": 5,
+   "most_capital": 129000
+  }
+ },
+ {
+  "id": "es-buy-3",
+  "name": "ES Buy 3",
+  "market": "ES",
+  "kind": "buy",
+  "members": [
+   "sp-strong-trend-flag",
+   "sp-big-move-flag",
+   "es-zone-retest-reverse"
+  ],
+  "ref": {
+   "net": 408082,
+   "dd": 25127,
+   "ratio": 16.2,
+   "trades": 722,
+   "win": 34.6,
+   "worst": -5818,
+   "most_lots": 3,
+   "most_capital": 19210
+  }
+ },
+ {
+  "id": "es-buy-5",
+  "name": "ES Buy 5",
+  "market": "ES",
+  "kind": "buy",
+  "members": [
+   "sp-strong-trend-flag",
+   "sp-big-move-flag",
+   "mr-es-10m",
+   "sp-thrust-flag",
+   "es-zone-retest-reverse"
+  ],
+  "ref": {
+   "net": 573083,
+   "dd": 44619,
+   "ratio": 12.8,
+   "trades": 1648,
+   "win": 39.9,
+   "worst": -6167,
+   "most_lots": 5,
+   "most_capital": 28990
+  }
+ },
+ {
+  "id": "nq-sell-22",
+  "name": "NQ Sell 22",
+  "market": "NQ",
+  "kind": "sell",
+  "members": [
+   "mr-nq-15m",
+   "nq-active-flag",
+   "nq-bank-first-flag",
+   "nq-big-move-flag",
+   "nq-box-breakout",
+   "nq-classic-flag",
+   "nq-double-measured",
+   "nq-finder-flag",
+   "nq-flatzone-10m",
+   "nq-flatzone-10m-select",
+   "nq-flatzone-15m",
+   "nq-flatzone-15m-select",
+   "nq-flatzone-3m",
+   "nq-flatzone-3m-select",
+   "nq-multi-touch-break",
+   "nq-po-5m",
+   "nq-selective-flag",
+   "nq-steady-flag",
+   "nq-swift-flag",
+   "nq-thrust-runner",
+   "nq-young-trend-flag",
+   "nq-zone-bounce-reverse"
+  ],
+  "ref": {
+   "net": 1677503,
+   "dd": 98170,
+   "ratio": 17.1,
+   "trades": 10794,
+   "win": 38.3,
+   "worst": -15670,
+   "most_lots": 16,
+   "most_capital": 404500
+  }
+ },
+ {
+  "id": "nq-buy-22",
+  "name": "NQ Buy 22",
+  "market": "NQ",
+  "kind": "buy",
+  "members": [
+   "mr-nq-15m",
+   "nq-active-flag",
+   "nq-bank-first-flag",
+   "nq-big-move-flag",
+   "nq-box-breakout",
+   "nq-classic-flag",
+   "nq-double-measured",
+   "nq-finder-flag",
+   "nq-flatzone-10m",
+   "nq-flatzone-10m-select",
+   "nq-flatzone-15m",
+   "nq-flatzone-15m-select",
+   "nq-flatzone-3m",
+   "nq-flatzone-3m-select",
+   "nq-multi-touch-break",
+   "nq-po-5m",
+   "nq-selective-flag",
+   "nq-steady-flag",
+   "nq-swift-flag",
+   "nq-thrust-runner",
+   "nq-young-trend-flag",
+   "nq-zone-bounce-reverse"
+  ],
+  "ref": {
+   "net": 1879995,
+   "dd": 103870,
+   "ratio": 18.1,
+   "trades": 10811,
+   "win": 29.3,
+   "worst": -10305,
+   "most_lots": 16,
+   "most_capital": 72295
+  }
+ },
+ {
+  "id": "nq-sell-9",
+  "name": "NQ Sell 9",
+  "market": "NQ",
+  "kind": "sell",
+  "members": [
+   "nq-active-flag",
+   "nq-big-move-flag",
+   "nq-classic-flag",
+   "nq-flatzone-10m",
+   "nq-flatzone-10m-select",
+   "nq-flatzone-15m",
+   "nq-selective-flag",
+   "nq-swift-flag",
+   "nq-thrust-runner"
+  ],
+  "ref": {
+   "net": 777094,
+   "dd": 35372,
+   "ratio": 22.0,
+   "trades": 3290,
+   "win": 34.6,
+   "worst": -5618,
+   "most_lots": 8,
+   "most_capital": 172500
+  }
+ },
+ {
+  "id": "nq-buy-7",
+  "name": "NQ Buy 7",
+  "market": "NQ",
+  "kind": "buy",
+  "members": [
+   "nq-big-move-flag",
+   "nq-flatzone-10m-select",
+   "nq-flatzone-15m",
+   "nq-flatzone-15m-select",
+   "nq-selective-flag",
+   "nq-steady-flag",
+   "nq-thrust-runner"
+  ],
+  "ref": {
+   "net": 669297,
+   "dd": 32660,
+   "ratio": 20.5,
+   "trades": 2532,
+   "win": 29.2,
+   "worst": -5231,
+   "most_lots": 6,
+   "most_capital": 31995
+  }
+ }
+]

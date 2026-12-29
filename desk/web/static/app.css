@@ -99,6 +99,7 @@ a { color: var(--accent); text-decoration: none; }
   display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 6px;
   font-size: 12px; font-weight: 600; white-space: nowrap;
 }
+.badge[hidden] { display: none; }
 .badge.dry { background: var(--warn-soft); color: var(--warn); }
 .badge.acct { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
 button.badge.acct { font-family: inherit; cursor: pointer; }

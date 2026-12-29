@@ -6,6 +6,7 @@ Takes the strategies in LIST (settings: <folder>/general_v4/*.yaml, size: RISK b
   desk/meanrev/engine/               the research code, copied as it is (SOURCE_HASHES.txt)
   desk/meanrev/deployed.json         markets -> strategies (settings, most contracts, backtest reference)
   data/meanrev_base/<SYM>.parquet    5 years of price data (30-minute rows, the last 130 days 1-minute)
+  desk/meanrev/seed/<SYM>.parquet    the same as 30-minute rows: part of the repository, so every computer has it
   data/meanrev_base/trades/<id>.csv  the backtest's trades (tests compare with them)
 Restart the desk afterwards. Switches, risk and fills (state/meanrev) are kept.
 """
@@ -82,10 +83,19 @@ def market(inst: str):
     d = mr.load_1m(inst); d = d[d.t >= d.t.iloc[-1] - pd.DateOffset(years=YEARS)][["t", "open", "high", "low", "close", "volume"]].reset_index(drop=True)
     raw = mr.load_1m(inst, False); d["close_raw"] = raw.close.to_numpy(float)[-len(d):]
     d["t"] = d.t.astype("datetime64[ns, UTC]")
-    d = compact(d, OPEN[inst]); d.to_parquet(BASE / f"{inst}.parquet", index=False)
+    d = compact(d, OPEN[inst]); d.to_parquet(BASE / f"{inst}.parquet", index=False); seed(inst)
     print(f"  {inst}: {len(subs)} strategies, most contracts {[s['max_qty'] for s in subs]}, {len(d):,} rows until {d.t.iloc[-1]:%Y-%m-%d %H:%M} UTC", flush=True)
     return dict(id=inst, name=f"{inst} · {NAMES[inst]}", inst=inst, family=FAMILY[inst], tf=min(s["tf"] for s in subs), risk_usd=risk, pine=[], subs=subs,
                 ref=reference(pd.concat(AT)))
+
+
+def seed(inst: str):
+    from desk.grains.sessions import OPEN
+    from desk.meanrev.series import SEED, compact
+    d = compact(pd.read_parquet(BASE / f"{inst}.parquet"), OPEN[inst], 0)
+    for c in ("open", "high", "low", "close", "close_raw"):
+        d[c] = d[c].astype(float).round(6)
+    SEED.mkdir(parents=True, exist_ok=True); d.to_parquet(SEED / f"{inst}.parquet", index=False, compression="zstd")
 
 
 def main():

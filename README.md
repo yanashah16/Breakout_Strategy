@@ -35,6 +35,7 @@ Keep the black window open while trading. Nothing protects an open trade while P
 | **Live** | Every open trade: entry, stop loss, target, price, profit / loss and in plain words what happens next. Below it: entries that are ready to trigger. The **Close everything** button is at the bottom. |
 | **Stock Patterns** | The 88 flag and flat zone strategies on 8 US stocks (AAPL CRM INTC MU NVDA PLTR SNDK TSLA): risk per trade and limits, on/off per strategy or per stock, which stock data is loaded, open trades (entry, stop, target, P&L, what happens next), entries armed right now, closed trades, its own emergency button. The old stock strategies' last positions are shown here too while they close out. |
 | **Premium Breakout** | Buys SPX options: notes the price of one call and one put at 09:35 and buys the first that rises 1.5 times. You choose DTE, quantity and strikes; **Add another** runs more than one. |
+| **SPX Options** | Seven strategies that trade the ES / NQ futures signals as SPX options (sell with a hedge, or buy). Each one starts and stops on its own. |
 | **History** | Closed trades with their result. |
 
 ### Stock Patterns (US stocks, 1-minute data only)
@@ -86,6 +87,35 @@ shown on the Stock Patterns page (with a Close button) until then.
   read every second, so the hub never drops the feed.
 * Code: `desk/premium/`. State: `state/premium/`. Tests: `python -m pytest tests/test_premium.py` (includes a replay that must give the
   same trades as `../ndx_spx_0dte_backtest/premium_breakout_backtest.py`).
+
+### SPX Options (ES / NQ signals as SPX options)
+
+| Strategy | Futures signals | Trade |
+|---|---|---|
+| ES Sell 5 | 4 ES patterns + ES mean reversion 10m | sells the 50 delta option, buys a 5 delta hedge |
+| ES Buy 3 | 3 ES patterns | buys the 50 delta option |
+| ES Buy 5 | the same 5 as ES Sell 5 | buys |
+| NQ Sell 22 / NQ Buy 22 | 21 NQ strategies + NQ mean reversion 15m | sells + hedge / buys |
+| NQ Sell 9 / NQ Buy 7 | the NQ signals with a net / drawdown above 5 | sells + hedge / buys |
+
+* **NQ signals trade SPX options too**, as in the backtest. One futures signal = one option trade of its own; it ends when the futures signal ends.
+* 1 DTE. After 85 % decay: close it and open a new 50 delta option. On the expiry day at 15:45: close it and open the next 1 DTE.
+* **All orders are limit orders**: 10 seconds at the own side of the quote, 20 seconds at the mid price, then across the spread (all of it can be
+  changed). The hub has no market orders: the hedge is sold with a limit order that crosses the spread at once. A hedge that has lost 90 % is not
+  sold, it expires. The hedge is bought before the option is sold and sold after it is bought back.
+* Settings per strategy: quantity per signal, most lots at once, deltas, DTE, decay, times, account, night trading, which signals are used.
+* A futures trade that is already open when a strategy is started is not joined. The futures signals run on paper inside the desk: the rows of the
+  Strategies and Mean Reversion pages can be on or off.
+* The signals read the same prices as the original strategies: the ES / NQ minutes of the Strategies page, and the series of the Mean Reversion
+  page (while that page has the market loaded; otherwise the same sources are loaded).
+* IBKR refuses a buy and a sell order on the same option at the same time in one account: the second one waits, a close goes first.
+* The same signal in two strategies is traded twice. Check the margin before several of them are started.
+* Code: `desk/optcombo/`. State: `state/optcombo/`. The lists come from `python tools/deploy_optcombo.py`. Tests: `tests/test_optcombo.py`,
+  `tests/test_optcombo_signals.py`, `tests/replay_optcombo.py` (signals against the backtest), `tests/show_optcombo.py` (the page with invented trades).
+  With TWS on a **paper** account (they refuse any other): `tests/live_optcombo_check.py` (real orders, 5 minutes) and
+  `tests/live_optcombo_full.py` (the whole page next to the original strategies). Stop the Pattern Desk before the second one.
+* Start of the desk: when IBKR does not answer long history requests, the missing minutes are loaded in small parts. A market whose newest
+  days are missing is not traded until they are there (`tests/test_long_history.py`).
 
 ### Quantity boxes
 * **Target** = contracts that close at the profit target.
@@ -217,8 +247,13 @@ Works like the Grains page: one switch per market, one per strategy, everything 
 - The contract month follows the volume rule of the futures page (grains: the calendar, as on the Grains page). A position is closed on the last
   day its month may be held.
 
+- History: `desk/meanrev/seed` (five years, part of the repository) is enough on a new computer. Newer bars come from IBKR; when the stored data
+  ends more than 120 days ago, daily bars bridge the gap. Bars lost while the hub or the internet was off are loaded again by themselves, and
+  no new trade is opened until they are there. Hold the mouse over a market at the top of the page to see its data. CC and SB need the
+  ICE live data subscription at IBKR: without it prices are 15 minutes late and no new trades are opened.
+
 After a change of the strategies: `python tools/deploy_meanrev.py`, restart.
-Tests: `tests/check_meanrev_eval.py` (all strategies against the backtest's trades), `tests/replay_meanrev.py`, `tests/test_meanrev_desk.py` (fake hub).
+Tests: `tests/check_meanrev_eval.py` (all strategies against the backtest's trades), `tests/replay_meanrev.py`, `tests/test_meanrev_desk.py` (fake hub), `tests/test_meanrev_data.py` (missing data).
 
 The Stock Patterns page has the same Performance list (`desk/stockpat/analysis.py`, read from `state/stockpat/journal.jsonl`). An exit that IBKR
 reported without a price counts at its stop level and is marked "est".

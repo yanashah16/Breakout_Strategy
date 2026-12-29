@@ -85,7 +85,8 @@ class LimitsReq(BaseModel):
     max_stock_pct: Optional[float] = None
 
 
-def build(engine, stocks=None, stockpat=None, premium=None, grains=None, meanrev=None) -> FastAPI:
+def build(engine, stocks=None, stockpat=None, premium=None, grains=None, meanrev=None,
+          optcombo=None) -> FastAPI:
     app = FastAPI(title="Pattern Desk", docs_url=None, redoc_url=None, default_response_class=SafeJSON)
 
     @app.middleware("http")
@@ -210,6 +211,8 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None, meanrev
             grains.close_all()
         if meanrev is not None:
             meanrev.close_all()
+        if optcombo is not None:
+            optcombo.close_all()
         return {"ok": True}
 
     # ---------------------------------------------------------------- US stocks (desk/stocks)
@@ -456,6 +459,57 @@ def build(engine, stocks=None, stockpat=None, premium=None, grains=None, meanrev
     @app.get("/stock-patterns")
     def page_stock_patterns():
         return FileResponse(STATIC / "stockpat.html")
+
+    # ---------------------------------------------------------------- SPX Options (desk/optcombo)
+    def _oc():
+        if optcombo is None:
+            raise HTTPException(503, "SPX Options is not running")
+        return optcombo
+
+    @app.get("/api/spx-options/state")
+    def oc_state():
+        return _oc().snapshot()
+
+    @app.get("/api/spx-options/history")
+    def oc_history():
+        return {"trades": _oc().history()}
+
+    @app.post("/api/spx-options/rows/{cid}")
+    def oc_edit(cid: str, cfg: dict):
+        return {"ok": True, "message": run(_oc().edit, cid, cfg)}
+
+    @app.post("/api/spx-options/rows/{cid}/enable")
+    def oc_enable(cid: str, req: EnableReq):
+        if (req.mode or "after_trade") not in ("after_trade", "close_now"):
+            raise HTTPException(400, "mode must be after_trade | close_now")
+        run(_oc().set_enabled, cid, req.on, req.mode or "after_trade")
+        return {"ok": True}
+
+    @app.post("/api/spx-options/rows/{cid}/close")
+    def oc_close(cid: str):
+        run(_oc().close_combo, cid)
+        return {"ok": True}
+
+    @app.post("/api/spx-options/trades/{uid}/close")
+    def oc_close_trade(uid: str):
+        run(_oc().close_unit, uid)
+        return {"ok": True}
+
+    @app.post("/api/spx-options/trades/{uid}/attention")
+    def oc_attention(uid: str, req: AttentionReq):
+        if req.how not in ("correct", "closed_by_hand"):
+            raise HTTPException(400, "how must be correct | closed_by_hand")
+        run(_oc().resolve_attention, uid, req.how)
+        return {"ok": True}
+
+    @app.post("/api/spx-options/close-all")
+    def oc_close_all():
+        _oc().close_all()
+        return {"ok": True}
+
+    @app.get("/spx-options")
+    def page_spx_options():
+        return FileResponse(STATIC / "spxoptions.html")
 
     @app.get("/premium-breakout")
     def page_premium():

@@ -141,8 +141,56 @@ class Hub:
                 "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": use_rth}
         if trading_class:
             body["trading_class"] = trading_class       # SI vs SIL: IBKR needs it (an older hub ignores it)
-        res = self._call("POST", "/history", timeout=150, json=body)
+        long = sec_type == "FUT" and self._long(duration)
+        if long and self._busy():
+            return None                                 # (a continuous contract cannot be asked for in parts: IBKR error 10339)
+        res = self._call("POST", "/history", timeout=60 if long else 150, json=body)
+        ok = self.ok(res) and bool(res.get("bars"))
+        if long and not ok:
+            Hub._busy_until[self.url] = time.monotonic() + self.BUSY_KEEP
         return res.get("bars") if self.ok(res) else None
+
+    # IBKR sometimes stops answering long futures requests for many minutes while requests of up to 5 days still take a second
+    # (seen 2026-12-29). For BUSY_KEEP seconds after an unanswered one, long requests are sent in parts or not at all.
+    BUSY_KEEP = 600.0
+    PART_DAYS = 5
+    _busy_until: dict = {}
+
+    def _busy(self) -> bool:
+        return time.monotonic() < Hub._busy_until.get(self.url, -1e9)
+
+    @classmethod
+    def _long(cls, duration: str) -> bool:
+        n, unit = (str(duration).split() + [""])[:2]
+        return unit == "D" and int(n) > cls.PART_DAYS
+
+    def month_parts(self, symbol: str, exchange: str, bar_size: str, days: int, expiry: str, trading_class: Optional[str] = None,
+                    end: Optional[dt.datetime] = None, until: Optional[dt.datetime] = None) -> list:
+        """One contract month in parts of a few sessions, newest first, going back `days` sessions or to `until`; what was
+        received up to the first part without an answer. Oldest bar first."""
+        out: list = []
+        part = 2 if bar_size == "1 min" else self.PART_DAYS      # (older minutes come from IBKR's slow archive, the hub waits 30 s)
+        for _ in range(-(-days // part)):
+            body = {"symbol": symbol, "exchange": exchange, "sec_type": "FUT", "currency": "USD", "expiry": expiry, "bar_size": bar_size,
+                    "duration": f"{part} D", "what_to_show": "TRADES", "use_rth": False}
+            if trading_class:
+                body["trading_class"] = trading_class
+            if end is not None:
+                body["end"] = end.astimezone(dt.timezone.utc).strftime("%Y%m%d-%H:%M:%S")
+            res = self._call("POST", "/history", timeout=100, json=body)
+            rows = (res.get("bars") or []) if self.ok(res) else []
+            if not rows or str(res.get("expiry")) != str(expiry) or (end is not None and res.get("end") != body["end"]):
+                break                                   # (an older hub does not know `expiry` / `end` and answers with other bars)
+            first = dt.datetime.fromisoformat(str(rows[0]["time"]).replace("Z", "+00:00"))
+            first = first if first.tzinfo else first.replace(tzinfo=dt.timezone.utc)
+            if end is not None and first >= end:
+                break
+            have = {r["time"] for r in out[:2000]}
+            out = [r for r in rows if r["time"] not in have] + out
+            end = first
+            if until is not None and first <= until:
+                break
+        return out
 
     def history_page(self, symbol: str, exchange: str, bar_size: str, duration: str, end: Optional[str] = None,
                      sec_type: str = "STK", use_rth: bool = True) -> Optional[dict]:
@@ -163,8 +211,14 @@ class Hub:
                 "bar_size": bar_size, "duration": duration, "what_to_show": "TRADES", "use_rth": False}
         if trading_class:
             body["trading_class"] = trading_class
-        res = self._call("POST", "/history", timeout=90, json=body)
-        return res if self.ok(res) else None
+        long = self._long(duration)
+        if not (long and self._busy()):
+            res = self._call("POST", "/history", timeout=60 if long else 90, json=body)
+            if not long or (self.ok(res) and res.get("bars")):
+                return res if self.ok(res) else None
+            Hub._busy_until[self.url] = time.monotonic() + self.BUSY_KEEP
+        rows = self.month_parts(symbol, exchange, bar_size, int(duration.split()[0]), expiry, trading_class)
+        return {"bars": rows, "expiry": expiry} if rows else None
 
     # ------------------------------------------------------------------ prices
     def prices(self, contracts: List[dict]) -> Dict[int, dict]:

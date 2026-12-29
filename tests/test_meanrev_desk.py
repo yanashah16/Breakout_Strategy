@@ -26,6 +26,7 @@ from desk import markets as mkts  # noqa: E402
 from desk.grains import desk as D  # noqa: E402
 from desk.grains import series  # noqa: E402
 from desk.meanrev import desk as M  # noqa: E402
+from desk.meanrev import series as MS  # noqa: E402
 
 BASE, NY, Clock = ROOT / "data" / "meanrev_base", TG.NY, TG.Clock
 
@@ -42,6 +43,7 @@ class Hub(TG.Hub):
 
     def subscribe_bars(self, s, *a, **k): self.asked["stream", s] += 1; return True
     def bars(self, s): self.asked["bars", s] += 1; return super().bars(s)
+    def history(self, *a, **k): return None
     def month_history(self, s, ex, size, dur, expiry, trading_class=None): self.asked["history", s] += 1; return super().month_history(s, ex, size, dur, expiry)
 
 
@@ -57,8 +59,8 @@ def go(syms, t0, t1):
         assert not any(r.on for r in G.runners.values())                                # everything starts switched off
         for s in syms:
             b = G._new_book(s); b.RETRY_WAIT = 0
-            series.pd = SimpleNamespace(**{k: getattr(pd, k) for k in dir(pd) if not k.startswith("__")}); series.pd.Timestamp = type("T", (pd.Timestamp,), {"now": staticmethod(lambda tz=None: Clock.t)})
-            ok = b.warmup(hub); series.pd = pd; print(s, "warm-up", ok, b.problem, f"{len(b.hist) + len(b.df):,} rows", dict(hub.asked)); assert ok, b.problem
+            series.pd = SimpleNamespace(**{k: getattr(pd, k) for k in dir(pd) if not k.startswith("__")}); series.pd.Timestamp = type("T", (pd.Timestamp,), {"now": staticmethod(lambda tz=None: Clock.t)}); MS.pd = series.pd
+            ok = b.warmup(hub); series.pd = MS.pd = pd; print(s, "warm-up", ok, b.problem, f"{len(b.hist) + len(b.df):,} rows", dict(hub.asked)); assert ok, b.problem
             x = (b.window().set_index("t").open - pd.read_parquet(BASE / f"{s}.parquet").set_index("t").open).dropna()
             assert x.round(4).nunique() == 1, x.round(4).value_counts().head(3).to_dict()
             G.books[s] = b

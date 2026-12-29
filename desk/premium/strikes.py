@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from statistics import NormalDist
 from typing import Dict, List, Optional
 
@@ -55,8 +56,12 @@ def quote(p: Optional[dict]) -> Optional[dict]:
 
 
 def next_guess(pts: Dict[float, float], target: float) -> Optional[float]:
-    """Strike where |delta| = target, from {strike: |delta|}: a line through the two points nearest the target."""
-    use = sorted((k for k, d in pts.items() if 0.01 < d < 0.99), key=lambda k: abs(pts[k] - target))[:2]
+    """Strike where |delta| = target, from {strike: |delta|}: a line through the nearest point on each side of the
+    target, or through the two nearest ones when all are on one side. (The two nearest alone could both lie far out on one side,
+    1.4 and 1.1 delta for a target of 5: the guess then missed and the search ended there, 2026-12-29.)"""
+    use = sorted((k for k, d in pts.items() if 0.01 < d < 0.99), key=lambda k: abs(pts[k] - target))
+    over, under = [k for k in use if pts[k] >= target], [k for k in use if pts[k] < target]
+    use = [over[0], under[0]] if over and under else use[:2]
     if len(use) < 2:
         return None
     a, b = use
@@ -121,6 +126,10 @@ class Finder:
         return self.known[key]
 
     def deltas(self, right: str, strikes: List[float]) -> Dict[float, float]:
+        new = [k for k in strikes if (right, k) not in self.known]
+        if len(new) > 1:                              # IBKR needs about a second for one contract: ask for them together
+            with ThreadPoolExecutor(5) as ex:
+                list(ex.map(lambda k: self.con_id(right, k), new))
         have = {k: c for k in strikes if (c := self.con_id(right, k))}
         out: Dict[float, float] = {}
         for _ in range(4):                            # the first greek comes a moment after the first price

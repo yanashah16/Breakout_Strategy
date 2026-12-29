@@ -316,10 +316,11 @@ class Heartbeat:
     cycle stuck, the clock jumped = the machine slept or the process froze)."""
 
     def __init__(self, engine, stocks, logs_dir: Path, every: float = 60.0, retention_days: int = 60, stockpat=None,
-                 premium=None):
+                 premium=None, optcombo=None):
         self.engine, self.stocks, self.every = engine, stocks, max(10.0, float(every))
         self.stockpat = stockpat
         self.premium = premium
+        self.optcombo = optcombo
         self.out = DailyFileHandler(logs_dir, "heartbeat", "jsonl", retention_days)
         self.running = False
         self.last_wall = None
@@ -446,6 +447,22 @@ class Heartbeat:
             finally:
                 if got:
                     pr.lock.release()
+        oc = self.optcombo
+        if oc is not None:
+            cyc = oc.last_cycle_wall or None
+            if cyc is not None and now - cyc > 60:
+                log.error(f"SPX OPTIONS STUCK: no cycle for {now - cyc:.0f} s - option trades are not handled")
+            got = oc.lock.acquire(timeout=5)
+            try:
+                if not got:
+                    raise TimeoutError("SPX options desk busy for 5 s - snapshot skipped")
+                rec["optcombo"] = {"linked": oc.linked, "on": [k for k, c in oc.cfg.items() if c["enabled"]], "left": len(oc.left),
+                                   "units": [{**u.st, "pnl": u.pnl(), "note": u.note or None, "error": u.error or None} for u in oc.units]}
+            except Exception as exc:  # noqa: BLE001
+                rec["optcombo_error"] = repr(exc)
+            finally:
+                if got:
+                    oc.lock.release()
         self.out.write_line(json.dumps(rec, ensure_ascii=False, default=str), now)
 
     def _watch_hub(self, hub: dict, now: float):
@@ -491,11 +508,12 @@ class Heartbeat:
                 self.stale_logged.pop(sym, None)
 
 
-def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60, stockpat=None, premium=None):
+def start_heartbeat(engine, stocks, every: float = 60.0, retention_days: int = 60, stockpat=None, premium=None,
+                    optcombo=None):
     d = _state.get("dir")
     if d is None:
         raise RuntimeError("logsetup.setup() first")
-    hb = Heartbeat(engine, stocks, d, every, retention_days, stockpat=stockpat, premium=premium)
+    hb = Heartbeat(engine, stocks, d, every, retention_days, stockpat=stockpat, premium=premium, optcombo=optcombo)
     _state["heartbeat"] = hb
     hb.start()
     log.info(f"heartbeat every {hb.every:.0f} s -> {d / 'heartbeat-<day>.jsonl'}")

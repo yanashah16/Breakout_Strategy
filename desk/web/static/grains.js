@@ -57,7 +57,8 @@ function renderGrains() {
   $("#gr-sum").textContent = `${on} of ${GR.rows.length} on · ${open} open trade${open === 1 ? "" : "s"}` + (GR.dry_run ? " · PRACTICE MODE" : ` · account ${GR.account}`);
   $("#gr-data").innerHTML = Object.entries(GR.books).map(([s, b]) => {
     const t = b.ready && !b.problem ? `${b.contract} ${px(b.price)}${b.open ? "" : " · closed"}${b.net ? ` · net ${sgn(b.net)}` : ""}` : b.problem ? `${s}: ${b.problem}` : b.warming ? `${s}: loading history…` : `${s}: off`;
-    return `<span class="badge ${b.problem ? "gr-warn" : ""}">${esc(t)}</span>`;
+    const d = b.data, tip = d ? `Price data since ${d.since}, loaded ${d.loaded} New York time.${d.holes.length ? ` IBKR has no bars for: ${d.holes.join("; ")}` : " No gaps."}` : "";
+    return `<span class="badge ${b.problem ? "gr-warn" : ""}" title="${esc(tip)}">${esc(t)}</span>`;
   }).join("") + (GR.vix.ok ? "" : `<span class="badge gr-warn">VIX data old (${esc(GR.vix.date || "none")})</span>`)
     + (GR.orphans.length ? `<span class="badge gr-warn">Open trades of removed strategies: ${esc(GR.orphans.join(", "))}</span>` : "");
   const keys = GR.rows.map(r => r.id).join();
